@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="fr" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#12508f">
+<title>Topo 6</title>
+<style>
+:root{--bg:#eef4fb;--ink:#12202e;--card:#fff;--line:#d3e0ee;--brand:#12508f;--ok:#2e7d4f;--no:#b3261e;--half:#c77700;--rec:#5b6f86;--acc:#f08c00;--mut:#5f7084}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1722;--ink:#e6eef7;--card:#172433;--line:#27384b;--brand:#0c3560;--mut:#8fa3b8}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:76px}
+header{background:var(--brand);color:#fff;padding:12px 14px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px}
+header input{margin-top:6px;width:100%;padding:8px;border-radius:8px;border:0;font-size:16px}
+main{padding:12px}
+.banner{background:var(--acc);color:#fff;padding:10px 12px;border-radius:10px;margin-bottom:10px;font-weight:600}
+.info{background:var(--line);padding:8px 10px;border-radius:8px;margin-bottom:10px;font-size:14px}
+.warn{background:var(--no);color:#fff;padding:8px 10px;border-radius:8px;margin:8px 0;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:17px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h3{margin:14px 0 4px;font-size:15px;color:var(--brand)}
+@media(prefers-color-scheme:dark){.card h3{color:#8fc0f5}}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0;flex-wrap:wrap}
+.name{flex:1 1 100%;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;width:100%}
+textarea{resize:vertical}
+.row input,.row select{flex:1;min-width:0}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;min-height:40px}
+button.sm{padding:4px 10px;min-height:32px;font-size:14px}
+.seg{display:flex;gap:4px;flex:1 1 250px}
+.seg button{flex:1;padding:8px 2px;font-size:13px}
+.seg .on.h{background:var(--ok);color:#fff;border-color:var(--ok)}
+.seg .on.g{background:var(--no);color:#fff;border-color:var(--no)}
+.seg .on.n{background:var(--half);color:#fff;border-color:var(--half)}
+.seg .on.r{background:var(--rec);color:#fff;border-color:var(--rec)}
+.prime.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.add{background:var(--brand);color:#fff;border:0;width:100%}
+.del{color:var(--no)}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--brand)}
+nav button{flex:1;border:0;border-radius:0;background:transparent;color:#bcd3ec;min-height:60px;font-size:13px;padding:8px 2px}
+nav button.on{color:#fff;font-weight:700;box-shadow:inset 0 3px 0 var(--acc)}
+.item{border-top:1px solid var(--line);padding:10px 0}
+.mut{color:var(--mut);font-size:14px}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:13px;color:#fff}
+.out{background:var(--no)}.in{background:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center}
+td:first-child,th:first-child{text-align:left}
+.strip{display:flex;overflow-x:auto;margin:2px 0}
+.strip i{display:block;width:5px;height:14px;flex:none}
+.cov i{height:8px}
+.good{background:var(--ok)}.rst{background:var(--acc)}.bad{background:var(--no)}.ok2{background:var(--line)}
+.ed{background:var(--bg);border-radius:8px;padding:8px;margin:6px 0}
+.sel{width:auto!important;flex:none!important;max-width:150px}
+.th{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.th img{width:64px;height:64px;object-fit:cover;border-radius:8px;background:var(--line)}
+.ac{width:64px;text-align:center;font-size:12px;line-height:1.2}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:20;display:flex;align-items:center;justify-content:center}
+.ov img{max-width:100%;max-height:100%}
+.pl{display:flex;justify-content:space-between;width:100%;text-align:left;margin:4px 0}
+</style>
+</head>
+<body>
+<header><h1>Topographie — Suivi et Études</h1><input type="date" id="date"></header>
+<main id="main"></main>
+<nav id="nav"></nav>
+
+<script>
+const K='topo6v3';
+let persist=true;
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){persist=false;return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+const uid=()=>Math.random().toString(36).slice(2,9);
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const TODAY=ymd(new Date());
+const dn=s=>{const p=s.split('-').map(Number);return Math.round(Date.UTC(p[0],p[1]-1,p[2])/864e5)};
+const fd=n=>new Date(n*864e5).toISOString().slice(0,10);
+const sh=n=>{const s=fd(n);return s.slice(8)+'/'+s.slice(5,7)};
+const fr=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+const isFri=d=>new Date(dn(d)*864e5).getUTCDay()===5;
+const T0=dn(TODAY);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- photos (IndexedDB) ---------- */
+const pc={};let idb=null;
+function idbReady(){return new Promise(res=>{try{const r=indexedDB.open('topo6p',1);r.onupgradeneeded=()=>r.result.createObjectStore('p');r.onsuccess=()=>{idb=r.result;res()};r.onerror=()=>res()}catch(e){res()}})}
+function pPut(id,data){pc[id]=data;if(idb)try{idb.transaction('p','readwrite').objectStore('p').put(data,id)}catch(e){}}
+function pGet(id){return new Promise(res=>{if(pc[id])return res(pc[id]);if(!idb)return res('');try{const q=idb.transaction('p').objectStore('p').get(id);q.onsuccess=()=>{if(q.result)pc[id]=q.result;res(q.result||'')};q.onerror=()=>res('')}catch(e){res('')}})}
+function pDel(id){delete pc[id];if(idb)try{idb.transaction('p','readwrite').objectStore('p').delete(id)}catch(e){}}
+function pAll(){return new Promise(res=>{const o={};if(!idb)return res(Object.assign(o,pc));try{const c=idb.transaction('p').objectStore('p').openCursor();c.onsuccess=()=>{const x=c.result;if(x){o[x.key]=x.value;x.continue()}else res(o)};c.onerror=()=>res(o)}catch(e){res(o)}})}
+function hydrate(){document.querySelectorAll('img[data-p]').forEach(async im=>{const d=await pGet(im.dataset.p);if(d)im.src=d})}
+function view(id){pGet(id).then(d=>{if(!d)return;const o=document.createElement('div');o.className='ov';o.onclick=()=>o.remove();o.innerHTML='<img src="'+d+'">';document.body.appendChild(o)})}
+const img=id=>'<img data-p="'+id+'" onclick="view(\''+id+'\')">';
+function compress(file,max,q){
+  max=max||1000;q=q||.6;
+  return new Promise(res=>{
+    const r=new FileReader();
+    r.onload=()=>{const im=new Image();im.onload=()=>{
+      const k=Math.min(1,max/Math.max(im.width,im.height));
+      const c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;
+      c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q));
+    };im.src=r.result};
+    r.readAsDataURL(file);
+  });
+}
+async function savePhotos(files){const out=[];for(const f of Array.from(files||[])){const id=uid()+uid();pPut(id,await compress(f));out.push(id)}return out}
+function collect(o,a){a=a||[];if(Array.isArray(o))o.forEach(x=>collect(x,a));else if(o&&typeof o==='object'){for(const k in o){if(k==='photo'&&o[k])a.push(o[k]);else if(k==='ph')o[k].forEach(p=>a.push(p));else collect(o[k],a)}}return a}
+
+/* ---------- données ---------- */
+function init(){
+  const mk=(n,role,dept,cyc)=>({id:uid(),n:n,role:role,dept:dept,wt:'',local:role==='m',cyc:cyc||null});
+  const c=a=>({a:a,w:42,r:12,ext:0});
+  return {
+    depts:[
+      {id:'su',name:'Suivi',min:3,mmin:3,eq:['Suivi 1','Suivi 2','Suivi 3']},
+      {id:'et',name:'Études',min:0,mmin:0,eq:['Études 1','Études 2','Études 3']}
+    ],
+    mem:[
+      mk('Abdelkader','t','su',c('2026-12-02')),mk('Réda','t','su',c('2026-12-24')),
+      mk('Ismaïl','t','su'),mk('Ahmed','t','su',c('2026-12-13')),
+      mk('Rahim','m','su'),mk('Adel','m','su'),mk('Mohamed','m','su'),
+      mk('Kader','t','et'),mk('Smati','t','et'),mk('Amine','t','et'),mk('Haroune','t','et')
+    ],
+    days:{},rap:{},items:[],veh:[],fac:[]
+  };
+}
+function migrate(o){
+  const n=init();
+  n.depts=o.depts||n.depts;
+  n.mem=(o.mem||[]).map(m=>({id:m.id,n:m.n,role:m.role,dept:m.dept,wt:'',local:m.role==='m',cyc:m.role==='m'?null:(m.cyc||null)}));
+  n.days=o.days||{};
+  const ph=d=>{if(!d)return '';const id=uid()+uid();pPut(id,d);return id};
+  n.fac=(o.fac||[]).map(f=>({id:f.id,type:f.type,amount:f.amount,why:f.why,date:f.date,done:f.done,photo:ph(f.photo)}));
+  n.items=(o.mat||[]).map(x=>{
+    const p=n.mem.find(m=>m.n.toLowerCase()===String(x.who||'').toLowerCase());
+    return {id:x.id,name:x.name,serie:x.serie,who:(!x.back&&p)?p.id:'',photo:ph(x.photo),acc:[],hist:[{d:x.date,w:p?p.id:'',t:p?'':String(x.who||'')}]};
+  });
+  return n;
+}
+let db=null;
+let tab='day',date=TODAY,editId='',msub='p',pview='',decId='',accId='',histId='',psub='f';
+function save(){if(db&&!lsSet(K,JSON.stringify(db))){persist=false}}
+
+/* ---------- rotation ---------- */
+function windows(m,from,to){
+  const c=m.cyc,per=c.w+c.r,a=dn(c.a),ext=c.ext||0,out=[];
+  for(let k=0;;k++){const e=a-1-k*per,s=a-c.r-k*per;if(e<from)break;if(s<=to)out.push([s,e])}
+  for(let s=a+c.w+ext;s<=to;s+=per){if(s+c.r-1>=from)out.push([s,s+c.r-1])}
+  return out.sort((x,y)=>x[0]-y[0]);
+}
+function isRest(m,n){if(!m.cyc)return false;return windows(m,n,n).some(w=>w[0]<=n&&n<=w[1])}
+function lineFor(m){
+  if(!m.cyc)return 'Rotation non réglée';
+  const ws=windows(m,T0-150,T0+250);
+  const cur=ws.find(w=>w[0]<=T0&&T0<=w[1]);
+  if(cur)return 'En récup du '+sh(cur[0])+' au '+sh(cur[1])+' — retour le '+sh(cur[1]+1);
+  const nx=ws.find(w=>w[0]>T0);
+  const prev=ws.filter(w=>w[1]<T0).pop();
+  const wd=T0-(prev?prev[1]+1:dn(m.cyc.a))+1;
+  return 'Travail jour '+wd+'/'+m.cyc.w+(nx?' — récup du '+sh(nx[0])+' au '+sh(nx[1])+' (dans '+(nx[0]-T0)+' j)':'');
+}
+function group(dp,role){return db.mem.filter(m=>m.dept===dp.id&&m.role===role)}
+function conflicts(dp,role){
+  const g=group(dp,role),min=Math.min(role==='t'?dp.min:dp.mmin,g.length);
+  if(!min||!g.some(m=>m.cyc))return [];
+  const res=[];let cur=null;
+  for(let n=T0;n<=T0+150;n++){
+    const rest=g.filter(m=>isRest(m,n));
+    const need=min-(g.length-rest.length);
+    if(need>0){
+      if(cur&&cur.e===n-1){cur.e=n;cur.need=Math.max(cur.need,need)}
+      else{cur={s:n,e:n,need:need,names:rest.map(m=>m.n)};res.push(cur)}
+    }
+  }
+  return res;
+}
+function suggest(dp,role,r){
+  const g=group(dp,role),d0=r.s;
+  const res=g.filter(m=>isRest(m,d0)).map(m=>{
+    const win=windows(m,d0,d0).find(w=>w[0]<=d0&&d0<=w[1]);
+    const first=dn(m.cyc.a)+m.cyc.w+(m.cyc.ext||0);
+    return {m:m,win:win,first:first};
+  });
+  const cands=res.filter(x=>x.win[0]>T0&&x.win[0]===x.first).sort((a,b)=>b.win[0]-a.win[0]);
+  if(!cands.length)return null;
+  const p=cands[0];
+  let e=p.win[0];
+  res.forEach(x=>{if(x!==p&&x.win[1]>=e)e=x.win[1]+1});
+  const k=Math.max(1,e-p.win[0]);
+  return {m:p.m,k:k,start:p.win[0]+k};
+}
+function postpone(mid,k){const m=db.mem.find(x=>x.id===mid);m.cyc.ext=(m.cyc.ext||0)+k;save();render()}
+
+/* ---------- pointage ---------- */
+function stored(mid,d){return ((db.days[d]||{})[mid])||{}}
+function eff(m,d){const s=stored(m.id,d).s;if(s)return s;return isRest(m,dn(d))?'r':''}
+function dd(mid){return stored(mid,date)}
+function setDD(mid,patch){db.days[date]=db.days[date]||{};db.days[date][mid]=Object.assign({},dd(mid),patch);save();render()}
+function setStatus(mid,s){
+  const m=db.mem.find(x=>x.id===mid);
+  const ns=dd(mid).s===s?'':s;
+  const e=ns||(isRest(m,dn(date))?'r':'');
+  setDD(mid,{s:ns,p:(e==='g'||e==='r')?false:dd(mid).p});
+}
+function togglePrime(mid){
+  const m=db.mem.find(x=>x.id===mid),e=eff(m,date);
+  if(e==='g'||e==='r')return;
+  setDD(mid,{p:!dd(mid).p});
+}
+function allPresent(did){
+  db.days[date]=db.days[date]||{};
+  db.mem.filter(m=>m.dept===did).forEach(m=>{if(!eff(m,date))db.days[date][m.id]=Object.assign({},dd(m.id),{s:'h'})});
+  save();render();
+}
+function incomplete(d){if(isFri(d))return false;return db.mem.some(m=>eff(m,d)==='')}
+const here=(m,d)=>{const e=eff(m,d);return e==='h'||e==='n'};
+
+/* ---------- gestion ---------- */
+function addMember(did,role){
+  const n=prompt(role==='t'?'Nom du topographe ?':'Nom du manœuvre ?');if(!n)return;
+  db.mem.push({id:uid(),n:n.trim(),role:role,dept:did,wt:'',local:role==='m',cyc:null});save();render();
+}
+function delMember(mid){
+  if(!confirm('Supprimer cette personne ?'))return;
+  db.mem=db.mem.filter(m=>m.id!==mid);save();render();
+}
+function setWith(mid,v){db.mem.find(m=>m.id===mid).wt=v;save()}
+function setLocal(mid,v){const m=db.mem.find(x=>x.id===mid);m.local=v;if(v)m.cyc=null;editId='';save();render()}
+function saveCyc(mid){
+  const m=db.mem.find(x=>x.id===mid);
+  const mode=document.getElementById('cm').value;
+  const w=parseInt(document.getElementById('cw').value)||42,r=parseInt(document.getElementById('cr').value)||12;
+  const cn=parseInt(document.getElementById('cn').value),cd=document.getElementById('cd').value;
+  let a;
+  if(mode==='n'){if(!cn)return alert('Saisir le nombre de jours');a=fd(T0-(cn-1))}
+  else{if(!cd)return alert('Choisir la date');a=mode==='w'?cd:fd(dn(cd)+r)}
+  m.cyc={a:a,w:w,r:r,ext:0};editId='';save();render();
+}
+function clearCyc(mid){db.mem.find(x=>x.id===mid).cyc=null;editId='';save();render()}
+function edit(mid){editId=editId===mid?'':mid;render()}
+const nm=id=>{const m=db.mem.find(x=>x.id===id);return m?m.n:'—'};
+const membersOpt=(sel,ph)=>'<option value="">'+ph+'</option>'+db.depts.map(d=>'<optgroup label="'+esc(d.name)+'">'+db.mem.filter(m=>m.dept===d.id).map(m=>'<option value="'+m.id+'" '+(m.id===sel?'selected':'')+'>'+esc(m.n)+'</option>').join('')+'</optgroup>').join('');
+
+/* matériel */
+async function addItem(){
+  const f=document.getElementById('mf');
+  const name=f.mname.value==='autre'?f.mother.value.trim():f.mname.value;
+  if(!name)return alert('Choisir le matériel');
+  const ph=await savePhotos(f.mphoto.files);
+  db.items.unshift({id:uid(),name:name,serie:f.mserie.value.trim(),who:f.mwho.value,photo:ph[0]||'',acc:[],hist:[{d:date,w:f.mwho.value}]});
+  save();render();
+}
+function transfer(id,mid){
+  if(!mid)return;const it=db.items.find(x=>x.id===id);
+  it.who=mid;it.hist.push({d:date,w:mid});save();render();
+}
+function toStock(id){const it=db.items.find(x=>x.id===id);it.who='';it.hist.push({d:date,w:''});save();render()}
+function openAcc(id){accId=accId===id?'':id;render()}
+async function addAcc(id){
+  const n=document.getElementById('an').value.trim();if(!n)return alert("Nom de l'accessoire");
+  const ph=await savePhotos(document.getElementById('ap').files);
+  db.items.find(x=>x.id===id).acc.push({id:uid(),n:n,photo:ph[0]||''});accId='';save();render();
+}
+function delAcc(id,aid){
+  if(!confirm('Supprimer cet accessoire ?'))return;
+  const it=db.items.find(x=>x.id===id);const a=it.acc.find(x=>x.id===aid);
+  if(a&&a.photo)pDel(a.photo);it.acc=it.acc.filter(x=>x.id!==aid);save();render();
+}
+function delObj(list,id){
+  if(!confirm('Supprimer ?'))return;
+  const o=db[list].find(x=>x.id===id);collect(o).forEach(pDel);
+  db[list]=db[list].filter(x=>x.id!==id);save();render();
+}
+/* véhicules */
+function addVeh(){
+  const f=document.getElementById('vf');const n=f.vname.value.trim();
+  if(!n)return alert('Nom du véhicule');
+  db.veh.unshift({id:uid(),name:n,plate:f.vplate.value.trim(),who:'',km:'',hist:[]});save();render();
+}
+function openDec(id){decId=decId===id?'':id;render()}
+async function addDec(id){
+  const who=document.getElementById('dw').value;if(!who)return alert('Choisir le responsable');
+  const km=document.getElementById('dk').value.trim(),note=document.getElementById('dn').value.trim();
+  const ph=await savePhotos(document.getElementById('dp').files);
+  const v=db.veh.find(x=>x.id===id);
+  v.hist.push({id:uid(),d:date,who:who,km:km,note:note,ph:ph});v.who=who;if(km)v.km=km;decId='';save();render();
+}
+function openHist(id){histId=histId===id?'':id;render()}
+/* factures */
+async function addFac(){
+  const f=document.getElementById('ff');
+  const amount=parseFloat(f.famount.value);if(!amount)return alert('Saisir le montant');
+  const ph=await savePhotos(f.fphoto.files);
+  db.fac.unshift({id:uid(),type:f.ftype.value,amount:amount,why:f.fwhy.value.trim(),date:date,photo:ph[0]||'',done:false});
+  save();render();
+}
+function togFac(id){const x=db.fac.find(x=>x.id===id);x.done=!x.done;save();render()}
+/* rapport */
+function setRap(k,v){db.rap[date]=db.rap[date]||{};db.rap[date][k]=v;save()}
+function reportText(d){
+  const R=db.rap[d]||{};
+  let t='RAPPORT JOURNALIER — '+fr(d)+'\n';
+  db.depts.forEach(dp=>{
+    const tops=group(dp,'t').filter(m=>here(m,d)),mans=group(dp,'m').filter(m=>here(m,d));
+    t+='\n== '+dp.name+' ==\nTopographes présents : '+(tops.map(m=>m.n).join(', ')||'aucun')+'\nManœuvres présents : '+(mans.map(m=>m.n).join(', ')||'aucun')+'\n';
+    tops.forEach(tp=>{
+      const w=mans.filter(m=>m.wt===tp.id).map(m=>m.n).join(', ');
+      t+='\nBrigade '+tp.n+(w?' (avec '+w+')':'')+' :\n'+(R[tp.id]||'—')+'\n';
+    });
+  });
+  if(R._o)t+='\nObservations :\n'+R._o+'\n';
+  return t;
+}
+function dlRap(d){dl('rapport-'+d+'.txt',reportText(d),'text/plain;charset=utf-8')}
+function dlRapAll(){
+  const ds=Object.keys(db.rap).filter(d=>Object.keys(db.rap[d]).some(k=>db.rap[d][k])).sort();
+  if(!ds.length)return alert('Aucun rapport');
+  dl('rapports-tous.txt',ds.map(reportText).join('\n\n----------------------------------------\n\n'),'text/plain;charset=utf-8');
+}
+
+/* ---------- vues ---------- */
+const opt=(list,sel,ph)=>'<option value="">'+ph+'</option>'+list.map(n=>'<option '+(n===sel?'selected':'')+'>'+esc(n)+'</option>').join('');
+function nearAlert(){
+  for(const dp of db.depts)for(const role of ['t','m']){
+    const c=conflicts(dp,role).filter(r=>r.s-T0<=21)[0];
+    if(c)return dp.name+' : manque '+c.need+(role==='t'?' topographe':' manœuvre')+' du '+sh(c.s)+' au '+sh(c.e)+' (voir Récup)';
+  }
+  return '';
+}
+function memberRow(m){
+  const d=dd(m.id),e=eff(m,date);
+  let h='<div class="row"><div class="name"><span>'+esc(m.n)+'</span>';
+  if(m.role==='m'){
+    const tops=group(db.depts.find(x=>x.id===m.dept),'t');
+    h+='<select class="sel" onchange="setWith(\''+m.id+'\',this.value)"><option value="">Avec ?</option>'+tops.map(t=>'<option value="'+t.id+'" '+(m.wt===t.id?'selected':'')+'>'+esc(t.n)+'</option>').join('')+'</select>';
+  }
+  h+='<button class="sm del" onclick="delMember(\''+m.id+'\')">✕</button></div>'+
+  '<div class="seg">'+
+  '<button class="h '+(e==='h'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'h\')">Présent</button>'+
+  '<button class="n '+(e==='n'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'n\')">½ jour</button>'+
+  '<button class="g '+(e==='g'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'g\')">Absent</button>'+
+  ((m.role==='t'||m.cyc)?'<button class="r '+(e==='r'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'r\')">Récup</button>':'')+'</div>'+
+  '<button class="prime '+(d.p?'on':'')+'" onclick="togglePrime(\''+m.id+'\')">Prime '+(d.p?'✓':'?')+'</button></div>';
+  return h;
+}
+function vDay(){
+  let h='';
+  if(!persist)h+='<div class="banner">Sauvegarde impossible ici. Ouvrir le fichier avec file:///sdcard/Download/topo6.html dans Chrome.</div>';
+  if(isFri(date))h+='<div class="info">Vendredi : jour non travaillé</div>';
+  const na=nearAlert();if(na)h+='<div class="banner">'+esc(na)+'</div>';
+  if(date===TODAY&&incomplete(TODAY))h+='<div class="banner">Pointage incomplet : remplir chaque personne</div>';
+  db.depts.forEach(dp=>{
+    const tops=group(dp,'t'),mans=group(dp,'m');
+    const pres=tops.filter(m=>{const e=eff(m,date);return e!=='r'&&e!=='g'}).length;
+    h+='<div class="card"><h2><span>'+esc(dp.name)+'</span><button class="sm" onclick="allPresent(\''+dp.id+'\')">Tous présents</button></h2>';
+    h+='<div class="mut">Topographes présents : <b>'+pres+'/'+tops.length+'</b>'+(dp.min?' (minimum '+dp.min+')':'')+'</div>';
+    if(dp.min&&pres<dp.min)h+='<div class="warn">Il manque '+(dp.min-pres)+' topographe(s) ce jour</div>';
+    h+='<h3>Topographes</h3>';
+    if(!tops.length)h+='<div class="mut">Aucun.</div>';
+    tops.forEach(m=>h+=memberRow(m));
+    h+='<button class="sm" onclick="addMember(\''+dp.id+'\',\'t\')">+ Topographe</button>';
+    h+='<h3>Manœuvres</h3>';
+    if(!mans.length)h+='<div class="mut">Aucun.</div>';
+    mans.forEach(m=>h+=memberRow(m));
+    h+='<button class="sm" onclick="addMember(\''+dp.id+'\',\'m\')">+ Manœuvre</button></div>';
+  });
+  return h;
+}
+function strip(m){
+  const set={};if(m.cyc)windows(m,T0,T0+59).forEach(w=>{for(let n=w[0];n<=w[1];n++)set[n]=1});
+  let s='';for(let i=0;i<60;i++)s+='<i class="'+(set[T0+i]?'rst':'good')+'"></i>';
+  return '<div class="strip">'+s+'</div>';
+}
+function covStrip(g,min){
+  let s='';
+  for(let i=0;i<60;i++){const n=T0+i;const p=g.filter(m=>!isRest(m,n)).length;s+='<i class="'+(p<min?'bad':'ok2')+'"></i>'}
+  return '<div class="strip cov">'+s+'</div>';
+}
+function editor(m){
+  const c=m.cyc||{w:42,r:12};
+  return '<div class="ed"><div class="row"><select id="cm"><option value="n">Jours travaillés aujourd\'hui</option><option value="w">En travail depuis le</option><option value="r">En récup depuis le</option></select></div>'+
+  '<div class="row"><input id="cn" type="number" inputmode="numeric" placeholder="Nombre de jours (ex. 13)"><input id="cd" type="date"></div>'+
+  '<div class="row"><input id="cw" type="number" value="'+c.w+'"><input id="cr" type="number" value="'+c.r+'"></div>'+
+  '<div class="mut">Jours de travail, puis jours de récup (vendredis compris)</div>'+
+  '<div class="row"><button class="add" style="flex:1" onclick="saveCyc(\''+m.id+'\')">Enregistrer</button><button class="del" onclick="clearCyc(\''+m.id+'\')">Aucune rotation</button></div></div>';
+}
+function vRec(){
+  let h='';
+  db.depts.forEach(dp=>{
+    h+='<div class="card"><h2><span>Récup — '+esc(dp.name)+'</span></h2>';
+    ['t','m'].forEach(role=>{
+      const g=group(dp,role);if(!g.length)return;
+      const min=Math.min(role==='t'?dp.min:dp.mmin,g.length);
+      h+='<h3>'+(role==='t'?'Topographes':'Manœuvres')+(min?' (minimum '+min+' présents)':'')+'</h3>';
+      g.forEach(m=>{
+        if(role==='m'&&m.local){
+          h+='<div style="margin:8px 0"><b>'+esc(m.n)+'</b> <button class="sm" onclick="setLocal(\''+m.id+'\',false)">Habite loin</button><div class="mut">Habite Souk Ahras — pas de récup</div></div>';
+          return;
+        }
+        h+='<div style="margin:8px 0"><b>'+esc(m.n)+'</b> <button class="sm" onclick="edit(\''+m.id+'\')">Régler</button>'+
+        (role==='m'?' <button class="sm" onclick="setLocal(\''+m.id+'\',true)">Local</button>':'')+
+        '<div class="mut">'+esc(lineFor(m))+'</div>'+(m.cyc?strip(m):'')+(editId===m.id?editor(m):'')+'</div>';
+      });
+      if(g.some(m=>m.cyc)){
+        h+='<div class="mut">Présents (rouge = sous le minimum), 60 prochains jours</div>'+covStrip(g,min);
+        const cs=conflicts(dp,role);
+        if(!cs.length&&min)h+='<div class="mut" style="margin-top:6px">Aucun manque sur 150 jours.</div>';
+        cs.slice(0,6).forEach(r=>{
+          h+='<div class="warn">'+(r.s===r.e?'Le '+sh(r.s):'Du '+sh(r.s)+' au '+sh(r.e))+' : manque '+r.need+(role==='t'?' topographe':' manœuvre')+' (en récup : '+esc(r.names.join(', '))+')</div>';
+          if(role==='t'){
+            const sg=suggest(dp,role,r);
+            if(sg)h+='<div class="row"><div class="mut" style="flex:1 1 100%">Solution : décaler la récup de <b>'+esc(sg.m.n)+'</b> de '+sg.k+' jour(s), début le '+sh(sg.start)+'</div><button class="sm add" style="flex:none;width:auto" onclick="postpone(\''+sg.m.id+'\','+sg.k+')">Appliquer</button></div>';
+            h+='<div class="mut">Ou demander un remplaçant Études du '+sh(r.s)+' au '+sh(r.e)+'.</div>';
+          }else h+='<div class="mut">Demander '+r.need+' remplaçant(s) Études du '+sh(r.s)+' au '+sh(r.e)+'.</div>';
+        });
+        if(cs.length>6)h+='<div class="mut">+ '+(cs.length-6)+' autre(s) période(s)</div>';
+      }
+    });
+    h+='</div>';
+  });
+  return h;
+}
+function vRap(){
+  const R=db.rap[date]||{};
+  let h='<div class="card"><h2><span>Rapport du '+fr(date)+'</span></h2>';
+  if(isFri(date))h+='<div class="info">Vendredi : jour non travaillé</div>';
+  let any=false;
+  db.depts.forEach(dp=>{
+    const tops=group(dp,'t').filter(m=>here(m,date)),mans=group(dp,'m').filter(m=>here(m,date));
+    if(!tops.length&&!mans.length)return;
+    any=true;
+    h+='<h3>'+esc(dp.name)+'</h3>';
+    tops.forEach(tp=>{
+      const w=mans.filter(m=>m.wt===tp.id).map(m=>m.n).join(', ');
+      h+='<div class="mut"><b>'+esc(tp.n)+'</b>'+(w?' — avec '+esc(w):'')+'</div>'+
+      '<textarea rows="3" placeholder="Travaux réalisés (résumé)" oninput="setRap(\''+tp.id+'\',this.value)">'+esc(R[tp.id]||'')+'</textarea>';
+    });
+    const free=mans.filter(m=>!m.wt||!tops.some(t=>t.id===m.wt)).map(m=>m.n).join(', ');
+    if(free)h+='<div class="mut">Manœuvres sans topographe : '+esc(free)+'</div>';
+  });
+  if(!any)h+='<div class="mut">Personne de présent. Faire le pointage dans Jour.</div>';
+  h+='<h3>Observations</h3><textarea rows="2" oninput="setRap(\'_o\',this.value)">'+esc(R._o||'')+'</textarea>';
+  h+='<div class="row"><button class="add" style="flex:1" onclick="dlRap(\''+date+'\')">Télécharger ce rapport</button></div></div>';
+  const ds=Object.keys(db.rap).filter(d=>Object.keys(db.rap[d]).some(k=>db.rap[d][k])).sort().reverse();
+  h+='<div class="card"><h2><span>Rapports enregistrés ('+ds.length+')</span><button class="sm" onclick="dlRapAll()">Tout télécharger</button></h2>';
+  ds.slice(0,31).forEach(d=>h+='<div class="row"><span style="flex:1">'+fr(d)+'</span><button class="sm" onclick="date=\''+d+'\';render()">Ouvrir</button><button class="sm" onclick="dlRap(\''+d+'\')">Télécharger</button></div>');
+  if(!ds.length)h+='<div class="mut">Aucun.</div>';
+  return h+'</div>';
+}
+const seg=(cur,items,fn)=>'<div class="seg" style="margin-bottom:10px">'+items.map(i=>'<button class="'+(cur===i[0]?'on h':'')+'" onclick="'+fn+'(\''+i[0]+'\')">'+i[1]+'</button>').join('')+'</div>';
+function setMsub(v){msub=v;pview='';render()}
+function itemCard(it,showWho){
+  let h='<div class="item"><div class="row" style="margin:0"><b style="flex:1">'+esc(it.name)+'</b><span class="tag '+(it.who?'out':'in')+'">'+(it.who?esc(nm(it.who)):'En stock')+'</span></div>'+
+  '<div class="mut">N° '+esc(it.serie||'—')+'</div><div class="th">'+(it.photo?img(it.photo):'')+
+  it.acc.map(a=>'<div class="ac">'+(a.photo?img(a.photo):'<div style="height:64px"></div>')+esc(a.n)+'<br><span class="del" onclick="delAcc(\''+it.id+'\',\''+a.id+'\')">✕</span></div>').join('')+'</div>';
+  if(accId===it.id)h+='<div class="ed"><div class="row"><input id="an" placeholder="Accessoire (ex. Batterie, Prisme)"></div><div class="row"><input id="ap" type="file" accept="image/*" capture="environment"></div><button class="add" onclick="addAcc(\''+it.id+'\')">Ajouter</button></div>';
+  h+='<div class="row"><button class="sm" onclick="openAcc(\''+it.id+'\')">+ Accessoire</button>'+
+  '<select class="sel" onchange="transfer(\''+it.id+'\',this.value)">'+membersOpt('','Décharge à…')+'</select>'+
+  (it.who?'<button class="sm" onclick="toStock(\''+it.id+'\')">Rentré</button>':'')+
+  '<button class="sm del" onclick="delObj(\'items\',\''+it.id+'\')">✕</button></div>';
+  const last=it.hist.slice(-3).map(x=>fr(x.d)+' → '+(x.w?nm(x.w):(x.t||'stock'))).join(' ; ');
+  return h+'<div class="mut">'+esc(last)+'</div></div>';
+}
+function vehCard(v){
+  const last=v.hist[v.hist.length-1];
+  let h='<div class="item"><div class="row" style="margin:0"><b style="flex:1">'+esc(v.name)+' <span class="mut">'+esc(v.plate)+'</span></b><span class="tag '+(v.who?'out':'in')+'">'+(v.who?esc(nm(v.who)):'Sans responsable')+'</span></div>'+
+  '<div class="mut">Km : '+esc(v.km||'—')+(last?' — depuis le '+fr(last.d):'')+'</div>';
+  if(last&&last.ph.length)h+='<div class="th">'+last.ph.map(img).join('')+'</div>';
+  if(last&&last.note)h+='<div class="mut">'+esc(last.note)+'</div>';
+  if(decId===v.id)h+='<div class="ed"><div class="mut">Le responsable actuel le reste jusqu\'à cette décharge.</div>'+
+    '<div class="row"><select id="dw">'+membersOpt('','Nouveau responsable')+'</select></div>'+
+    '<div class="row"><input id="dk" inputmode="numeric" placeholder="Kilométrage"></div>'+
+    '<div class="row"><input id="dn" placeholder="Chocs, rayures, état..."></div>'+
+    '<div class="row"><input id="dp" type="file" accept="image/*" multiple></div>'+
+    '<button class="add" onclick="addDec(\''+v.id+'\')">Enregistrer la décharge</button></div>';
+  h+='<div class="row"><button class="sm" onclick="openDec(\''+v.id+'\')">Nouvelle décharge</button><button class="sm" onclick="openHist(\''+v.id+'\')">Historique ('+v.hist.length+')</button><button class="sm del" onclick="delObj(\'veh\',\''+v.id+'\')">✕</button></div>';
+  if(histId===v.id)v.hist.slice().reverse().forEach(x=>{
+    h+='<div class="ed"><b>'+fr(x.d)+' → '+esc(nm(x.who))+'</b><div class="mut">Km : '+esc(x.km||'—')+' '+esc(x.note)+'</div>'+(x.ph.length?'<div class="th">'+x.ph.map(img).join('')+'</div>':'')+'</div>';
+  });
+  return h+'</div>';
+}
+function vMat(){
+  let h=seg(msub,[['p','Personnes'],['m','Matériel'],['v','Véhicules']],'setMsub');
+  if(msub==='p'){
+    if(pview){
+      const m=db.mem.find(x=>x.id===pview);
+      const its=db.items.filter(x=>x.who===pview),vs=db.veh.filter(x=>x.who===pview);
+      h+='<div class="card"><h2><span>'+esc(m?m.n:'')+'</span><button class="sm" onclick="pview=\'\';render()">Retour</button></h2>';
+      h+='<h3>Matériel ('+its.length+')</h3>'+(its.length?its.map(itemCard).join(''):'<div class="mut">Rien.</div>');
+      h+='<h3>Véhicules ('+vs.length+')</h3>'+(vs.length?vs.map(vehCard).join(''):'<div class="mut">Rien.</div>')+'</div>';
+    }else{
+      db.depts.forEach(dp=>{
+        h+='<div class="card"><h2><span>'+esc(dp.name)+'</span></h2>';
+        db.mem.filter(m=>m.dept===dp.id).forEach(m=>{
+          const a=db.items.filter(x=>x.who===m.id).length,b=db.veh.filter(x=>x.who===m.id).length;
+          h+='<button class="pl" onclick="pview=\''+m.id+'\';render()"><span>'+esc(m.n)+'</span><span class="mut">'+a+' matériel, '+b+' véhicule</span></button>';
+        });
+        h+='</div>';
+      });
+    }
+  }
+  if(msub==='m'){
+    const opts=['Station totale','Prisme','Trépied','Batterie','GPS','Niveau','Mire','Canne GPS','autre'];
+    h+='<form class="card" id="mf" onsubmit="return false"><h2>Nouveau matériel</h2>'+
+    '<div class="row"><select name="mname">'+opts.map(o=>'<option value="'+o+'">'+(o==='autre'?'Autre':o)+'</option>').join('')+'</select><input name="mother" placeholder="Si autre"></div>'+
+    '<div class="row"><input name="mserie" placeholder="N° de série"></div>'+
+    '<div class="row"><select name="mwho">'+membersOpt('','Décharge à (ou stock)')+'</select></div>'+
+    '<div class="row"><input type="file" name="mphoto" accept="image/*" capture="environment"></div>'+
+    '<button class="add" onclick="addItem()">Enregistrer</button></form>';
+    h+='<div class="card"><h2><span>Tout le matériel ('+db.items.length+')</span></h2>'+(db.items.length?db.items.map(itemCard).join(''):'<div class="mut">Rien.</div>')+'</div>';
+  }
+  if(msub==='v'){
+    h+='<form class="card" id="vf" onsubmit="return false"><h2>Nouveau véhicule</h2><div class="row"><input name="vname" placeholder="Véhicule (ex. Hilux)"><input name="vplate" placeholder="Matricule"></div><button class="add" onclick="addVeh()">Ajouter</button></form>';
+    h+='<div class="card"><h2><span>Véhicules ('+db.veh.length+')</span></h2>'+(db.veh.length?db.veh.map(vehCard).join(''):'<div class="mut">Aucun.</div>')+'</div>';
+  }
+  return h;
+}
+function vFac(){
+  let h='<form class="card" id="ff" onsubmit="return false"><h2>Facture / Bon / Dépense</h2>'+
+  '<div class="row"><select name="ftype"><option>Facture</option><option>Bon</option><option>Dépense</option></select><input name="famount" type="number" inputmode="decimal" placeholder="Montant DA"></div>'+
+  '<div class="row"><input name="fwhy" placeholder="Motif / pour qui"></div>'+
+  '<div class="row"><input type="file" name="fphoto" accept="image/*" capture="environment"></div>'+
+  '<button class="add" onclick="addFac()">Enregistrer</button></form>';
+  const tot=db.fac.filter(f=>!f.done).reduce((s,f)=>s+f.amount,0);
+  h+='<div class="card"><h2><span>À saisir</span><span>'+tot+' DA</span></h2>';
+  if(!db.fac.length)h+='<div class="mut">Rien.</div>';
+  db.fac.forEach(f=>{
+    h+='<div class="item" style="opacity:'+(f.done?.5:1)+'"><b>'+esc(f.type)+' — '+f.amount+' DA</b><div class="mut">'+esc(f.why)+' — '+f.date+'</div>'+(f.photo?'<div class="th">'+img(f.photo)+'</div>':'')+
+    '<button class="sm" onclick="togFac(\''+f.id+'\')">'+(f.done?'Pas saisie':'Saisie ✓')+'</button> <button class="sm del" onclick="delObj(\'fac\',\''+f.id+'\')">✕</button></div>';
+  });
+  return h+'</div>';
+}
+function monthStats(ym){
+  const y=parseInt(ym.slice(0,4)),mo=parseInt(ym.slice(5,7)),nd=new Date(y,mo,0).getDate();
+  return db.mem.map(m=>{
+    const s={n:m.n,team:db.depts.find(d=>d.id===m.dept).name,h:0,n2:0,g:0,r:0,p:0};
+    for(let i=1;i<=nd;i++){
+      const d=ym+'-'+pad(i),st=stored(m.id,d),e=eff(m,d);
+      if(e==='h')s.h++;if(e==='n')s.n2++;if(e==='g')s.g++;if(e==='r')s.r++;if(st.p)s.p++;
+    }
+    return s;
+  });
+}
+function vMonth(){
+  const ym=date.slice(0,7);const st=monthStats(ym);
+  let h='<div class="card"><h2><span>'+ym+'</span></h2><table><tr><th>Nom</th><th>Prés.</th><th>½</th><th>Abs.</th><th>Récup</th><th>Prime</th></tr>';
+  st.forEach(s=>h+='<tr><td>'+esc(s.n)+'<div class="mut">'+esc(s.team)+'</div></td><td>'+s.h+'</td><td>'+s.n2+'</td><td>'+s.g+'</td><td>'+s.r+'</td><td><b>'+s.p+'</b></td></tr>');
+  h+='</table></div><div class="card"><h2>Export et sauvegarde</h2>'+
+  '<div class="row"><button onclick="csv()">CSV (Excel)</button><button onclick="backup()">Sauvegarde</button></div>'+
+  '<div class="row"><input type="file" accept=".json" onchange="restore(this)"></div>'+
+  '<div class="row"><button onclick="askNotif()">Activer les rappels</button></div>'+
+  '<div class="mut">La sauvegarde contient aussi les photos. Faire une sauvegarde chaque semaine.</div></div>';
+  return h;
+}
+function setPsub(v){psub=v;render()}
+function vPlus(){return seg(psub,[['f','Factures'],['m','Mois et export']],'setPsub')+(psub==='f'?vFac():vMonth())}
+function dl(name,text,type){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click();
+}
+function csv(){
+  const ym=date.slice(0,7);
+  let t='\ufeffDepartement,Nom,Present,Demi,Absent,Recup,Prime\n';
+  monthStats(ym).forEach(s=>t+=[s.team,s.n,s.h,s.n2,s.g,s.r,s.p].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')+'\n');
+  dl('pointage-'+ym+'.csv',t,'text/csv');
+}
+async function backup(){const ph=await pAll();dl('topo6-sauvegarde-'+TODAY+'.json',JSON.stringify({db:db,ph:ph}),'application/json')}
+function restore(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.db||!x.db.mem)throw 0;db=x.db;Object.keys(x.ph||{}).forEach(k=>pPut(k,x.ph[k]));save();render()}catch(e){alert('Fichier invalide')}};r.readAsText(f);
+}
+function askNotif(){
+  if(!('Notification' in window))return alert('Non supporté');
+  Notification.requestPermission().then(p=>alert(p==='granted'?'Activé':'Refusé'));
+}
+let lastSlot='';
+setInterval(()=>{
+  if(!db)return;
+  const n=new Date(),k=TODAY+' '+n.getHours()+':'+(n.getMinutes()<30?'00':'30');
+  const ok=['10:00','10:30','11:00','11:30'].indexOf(n.getHours()+':'+pad(n.getMinutes()<30?0:30))>=0;
+  if(ok&&lastSlot!==k&&incomplete(TODAY)&&window.Notification&&Notification.permission==='granted'){
+    new Notification('Topo 6',{body:'Remplir le pointage et les primes'});lastSlot=k;
+  }
+},60000);
+
+const TABS=[['day','Jour'],['rec','Récup'],['rap','Rapport'],['mat','Matériel'],['plus','Plus']];
+function render(){
+  if(!db)return;
+  document.getElementById('date').value=date;
+  document.getElementById('nav').innerHTML=TABS.map(t=>'<button class="'+(tab===t[0]?'on':'')+'" onclick="tab=\''+t[0]+'\';render()">'+t[1]+'</button>').join('');
+  document.getElementById('main').innerHTML=({day:vDay,rec:vRec,rap:vRap,mat:vMat,plus:vPlus})[tab]();
+  hydrate();
+}
+document.getElementById('date').onchange=e=>{date=e.target.value||TODAY;render()};
+(async function boot(){
+  await idbReady();
+  try{db=JSON.parse(lsGet(K)||'null')}catch(e){db=null}
+  if(!db){
+    let old=null;try{old=JSON.parse(lsGet('topo6v2')||'null')}catch(e){}
+    db=old&&old.mem?migrate(old):init();save();
+  }
+  render();
+})();
+</script>
+</body>
+</html>
