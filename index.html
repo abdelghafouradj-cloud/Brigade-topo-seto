@@ -65,6 +65,16 @@ td:first-child,th:first-child{text-align:left}
 .ov img{max-width:100%;max-height:100%}
 .pl{display:flex;justify-content:space-between;width:100%;text-align:left;margin:4px 0}
 .toast{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);background:var(--ok);color:#fff;padding:8px 16px;border-radius:99px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
+.cal{overflow-x:auto;margin-top:8px}
+.cal table{width:max-content;min-width:100%;border-collapse:separate;border-spacing:0;font-size:11px}
+.cal th,.cal td{min-width:22px;padding:3px 1px;border:1px solid var(--line);text-align:center;font-size:11px}
+.cal .sk{position:sticky;left:0;background:var(--card);min-width:84px;text-align:left;z-index:1;padding:3px 4px;font-size:12px}
+.cal .cw{background:rgba(46,125,79,.35)}
+.cal .cr{background:#f08c00;color:#fff;font-weight:700}
+.cal th.fr{color:var(--no)}
+.cal td.fr{box-shadow:inset 0 0 0 1px var(--no)}
+.cal .tdy{border-left:2px solid var(--brand);border-right:2px solid var(--brand)}
+.cal td.bad{color:#fff}
 </style>
 </head>
 <body>
@@ -134,10 +144,10 @@ function init(){
 }
 function planRot(d){
   const set=(n,cyc)=>{const m=d.mem.find(x=>x.dept==='su'&&x.role==='t'&&x.n.toLowerCase()===n);if(m)m.cyc=cyc};
-  set('abdelkader',{a:'2027-01-02',w:21,r:6,ext:0});
-  set('réda',{a:'2026-12-27',w:21,r:6,ext:0});
-  set('ahmed',{a:'2026-12-13',w:21,r:6,ext:0});
-  set('ismaïl',{a:'2027-01-16',w:21,r:6,ext:0});
+  set('abdelkader',{a:'2027-01-03',w:21,r:7,ext:0});
+  set('réda',{a:'2026-12-27',w:21,r:7,ext:0});
+  set('ahmed',{a:'2026-12-13',w:21,r:7,ext:0});
+  set('ismaïl',{a:'2027-01-17',w:21,r:7,ext:0});
 }
 function defaultVeh(){
   const v=(n,k)=>({id:uid(),name:n,plate:'',who:'',km:'',kind:k,drv:'',hist:[]});
@@ -146,6 +156,8 @@ function defaultVeh(){
 function fixup(){
   db.vday=db.vday||{};db.rap=db.rap||{};db.items=db.items||[];db.veh=db.veh||[];db.fac=db.fac||[];db.days=db.days||{};
   db.veh.forEach(v=>{if(!v.kind)v.kind='own';if(v.drv===undefined)v.drv=''});
+  if(db.rv!==2){db.rv=2;planRot(db)}
+  if(!db.fB){db.fB=1;if(!db.mem.some(m=>/belka/i.test(m.n)))db.mem.push({id:uid(),n:'Belkacem',role:'m',dept:'su',wt:'',local:true,cyc:null})}
 }
 function migrate(o){
   const n=init();
@@ -162,6 +174,7 @@ function migrate(o){
   return n;
 }
 let db=null;
+let rsub='c',cal='';
 let tab='day',date=TODAY,editId='',msub='p',pview='',decId='',accId='',histId='',psub='f';
 let toastT;
 function stamp(ok){
@@ -261,7 +274,7 @@ function setLocal(mid,v){const m=db.mem.find(x=>x.id===mid);m.local=v;if(v)m.cyc
 function saveCyc(mid){
   const m=db.mem.find(x=>x.id===mid);
   const mode=document.getElementById('cm').value;
-  const w=parseInt(document.getElementById('cw').value)||21,r=parseInt(document.getElementById('cr').value)||6;
+  const w=parseInt(document.getElementById('cw').value)||21,r=parseInt(document.getElementById('cr').value)||7;
   const cn=parseInt(document.getElementById('cn').value),cd=document.getElementById('cd').value;
   let a;
   if(mode==='n'){if(!cn)return alert('Saisir le nombre de jours');a=fd(T0-(cn-1))}
@@ -374,7 +387,7 @@ function memberRow(m){
   '<button class="h '+(e==='h'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'h\')">Présent</button>'+
   '<button class="n '+(e==='n'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'n\')">½ jour</button>'+
   '<button class="g '+(e==='g'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'g\')">Absent</button>'+
-  ((m.role==='t'||m.cyc)?'<button class="r '+(e==='r'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'r\')">Récup</button>':'')+'</div>'+
+  (1?'<button class="r '+(e==='r'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'r\')">Récup</button>':'')+'</div>'+
   '<button class="prime '+(d.p?'on':'')+'" onclick="togglePrime(\''+m.id+'\')">Prime '+(d.p?'✓':'?')+'</button></div>';
   return h;
 }
@@ -394,6 +407,7 @@ function vDay(){
     h+='<div class="card"><h2><span>'+esc(dp.name)+'</span><button class="sm" onclick="allPresent(\''+dp.id+'\')">Tous présents</button></h2>';
     h+='<div class="mut">Topographes présents : <b>'+pres+'/'+tops.length+'</b>'+(dp.min?' (minimum '+dp.min+')':'')+'</div>';
     if(dp.min&&pres<dp.min)h+='<div class="warn">Il manque '+(dp.min-pres)+' topographe(s) ce jour</div>';
+    if(mans.length){const mp=mans.filter(m=>{const e=eff(m,date);return e!=='r'&&e!=='g'}).length;h+='<div class="mut">Manœuvres présents : <b>'+mp+'/'+mans.length+'</b>'+(dp.mmin?' (minimum '+dp.mmin+')':'')+'</div>';if(dp.mmin&&mp<dp.mmin)h+='<div class="warn">Il manque '+(dp.mmin-mp)+' manœuvre(s) ce jour</div>'}
     h+='<h3>Topographes</h3>';
     if(!tops.length)h+='<div class="mut">Aucun.</div>';
     tops.forEach(m=>h+=memberRow(m));
@@ -482,14 +496,60 @@ function covStrip(g,min){
   return '<div class="strip cov">'+s+'</div>';
 }
 function editor(m){
-  const c=m.cyc||{w:21,r:6};
+  const c=m.cyc||{w:21,r:7};
   return '<div class="ed"><div class="row"><select id="cm"><option value="n">Jours travaillés aujourd\'hui</option><option value="w">En travail depuis le</option><option value="r">En récup depuis le</option></select></div>'+
   '<div class="row"><input id="cn" type="number" inputmode="numeric" placeholder="Nombre de jours (ex. 13)"><input id="cd" type="date"></div>'+
   '<div class="row"><input id="cw" type="number" value="'+c.w+'"><input id="cr" type="number" value="'+c.r+'"></div>'+
   '<div class="mut">Jours de travail, puis jours de récup (vendredis compris)</div>'+
   '<div class="row"><button class="add" style="flex:1" onclick="saveCyc(\''+m.id+'\')">Enregistrer</button><button class="del" onclick="clearCyc(\''+m.id+'\')">Aucune rotation</button></div></div>';
 }
-function vRec(){
+const WD3=['dim','lun','mar','mer','jeu','ven','sam'];
+const wdn=n=>WD3[new Date(n*864e5).getUTCDay()];
+const fdl=n=>wdn(n)+' '+sh(n);
+function setRsub(v){rsub=v;render()}
+function calMove(k){const p=(cal||date.slice(0,7)).split('-').map(Number);const x=new Date(Date.UTC(p[0],p[1]-1+k,1));cal=x.getUTCFullYear()+'-'+pad(x.getUTCMonth()+1);render()}
+function frCount(a,b){let c=0;for(let n=a;n<=b;n++)if(wdn(n)==='ven')c++;return c}
+function recMonth(m){const ym=date.slice(0,7),nd=new Date(parseInt(ym.slice(0,4)),parseInt(ym.slice(5,7)),0).getDate();let c=0;for(let i=1;i<=nd;i++)if(eff(m,ym+'-'+pad(i))==='r')c++;return c}
+function vCal(){
+  const ym=cal||date.slice(0,7);
+  const y=parseInt(ym.slice(0,4)),mo=parseInt(ym.slice(5,7)),nd=new Date(y,mo,0).getDate(),first=dn(ym+'-01');
+  const ppl=db.mem.filter(m=>m.cyc);
+  let h='<div class="card"><h2><button class="sm" onclick="calMove(-1)">◀</button><span>'+ym+'</span><button class="sm" onclick="calMove(1)">▶</button></h2>';
+  h+='<div class="mut">Vert = travail, orange R = récup, rouge = vendredi. Cycle : 21 jours de travail puis 7 jours de récup (6 jours ouvrables + 1 vendredi), jours calendaires.</div>';
+  if(!ppl.length)return h+'<div class="mut">Aucune rotation réglée.</div></div>';
+  h+='<div class="cal"><table><tr><th class="sk">Nom</th>';
+  for(let i=0;i<nd;i++){const n=first+i;h+='<th class="'+(wdn(n)==='ven'?'fr':'')+(n===T0?' tdy':'')+'">'+(i+1)+'<br>'+wdn(n).charAt(0).toUpperCase()+'</th>'}
+  h+='</tr>';
+  ppl.forEach(m=>{
+    h+='<tr><td class="sk">'+esc(m.n)+'</td>';
+    for(let i=0;i<nd;i++){const n=first+i,r=isRest(m,n);h+='<td class="'+(r?'cr':'cw')+(wdn(n)==='ven'?' fr':'')+(n===T0?' tdy':'')+'">'+(r?'R':'')+'</td>'}
+    h+='</tr>';
+  });
+  db.depts.forEach(dp=>{
+    const g=group(dp,'t');if(!dp.min||!g.some(m=>m.cyc))return;
+    h+='<tr><td class="sk"><b>Topos '+esc(dp.name)+'</b></td>';
+    for(let i=0;i<nd;i++){const n=first+i,p=g.filter(m=>!isRest(m,n)).length;h+='<td class="'+(p<dp.min?'bad':'ok2')+'"><b>'+p+'</b></td>'}
+    h+='</tr>';
+  });
+  h+='</table></div><div class="mut">Dernière ligne : nombre de topographes présents (rouge = sous le minimum)</div></div>';
+  const ev={};
+  ppl.forEach(m=>windows(m,T0,T0+90).forEach(w=>{
+    if(w[0]>=T0&&w[0]<=T0+90)(ev[w[0]]=ev[w[0]]||{o:[],i:[]}).o.push(m.n+' ('+(w[1]-w[0]+1)+' j, dont '+frCount(w[0],w[1])+' ven.)');
+    if(w[1]+1>=T0&&w[1]+1<=T0+90)(ev[w[1]+1]=ev[w[1]+1]||{o:[],i:[]}).i.push(m.n);
+  }));
+  const ks=Object.keys(ev).map(Number).sort((a,b)=>a-b);
+  h+='<div class="card"><h2><span>Sorties et entrées (90 jours)</span></h2>';
+  if(!ks.length)h+='<div class="mut">Rien.</div>';
+  ks.forEach(n=>{
+    const e=ev[n];
+    h+='<div class="item"><b>'+fdl(n)+(n===T0?' (aujourd\'hui)':'')+'</b>'+
+    (e.o.length?'<div><span class="tag out">Sort</span> '+e.o.map(esc).join(', ')+'</div>':'')+
+    (e.i.length?'<div><span class="tag in">Entre</span> '+e.i.map(esc).join(', ')+'</div>':'')+'</div>';
+  });
+  return h+'</div>';
+}
+function vRec(){return seg(rsub,[['c','Calendrier'],['p','Personnes']],'setRsub')+(rsub==='c'?vCal():vRecP())}
+function vRecP(){
   let h='';
   db.depts.forEach(dp=>{
     h+='<div class="card"><h2><span>Récup — '+esc(dp.name)+'</span></h2>';
@@ -499,7 +559,7 @@ function vRec(){
       h+='<h3>'+(role==='t'?'Topographes':'Manœuvres')+(min?' (minimum '+min+' présents)':'')+'</h3>';
       g.forEach(m=>{
         if(role==='m'&&m.local){
-          h+='<div style="margin:8px 0"><b>'+esc(m.n)+'</b> <button class="sm" onclick="setLocal(\''+m.id+'\',false)">Habite loin</button><div class="mut">Habite Souk Ahras — pas de récup</div></div>';
+          h+='<div style="margin:8px 0"><b>'+esc(m.n)+'</b> <button class="sm" onclick="setLocal(\''+m.id+'\',false)">Habite loin</button><div class="mut">Habite Souk Ahras — récup à la demande (bouton Récup dans Jour) : '+recMonth(m)+' j ce mois</div></div>';
           return;
         }
         h+='<div style="margin:8px 0"><b>'+esc(m.n)+'</b> <button class="sm" onclick="edit(\''+m.id+'\')">Régler</button>'+
@@ -638,7 +698,7 @@ function vFac(){
 function monthStats(ym){
   const y=parseInt(ym.slice(0,4)),mo=parseInt(ym.slice(5,7)),nd=new Date(y,mo,0).getDate();
   return db.mem.map(m=>{
-    const s={n:m.n,team:db.depts.find(d=>d.id===m.dept).name,h:0,n2:0,g:0,r:0,p:0};
+    const s={n:m.n,team:db.depts.find(d=>d.id===m.dept).name,role:m.role==='t'?'Topographe':'Manoeuvre',h:0,n2:0,g:0,r:0,p:0};
     for(let i=1;i<=nd;i++){
       const d=ym+'-'+pad(i),st=stored(m.id,d),e=eff(m,d);
       if(e==='h')s.h++;if(e==='n')s.n2++;if(e==='g')s.g++;if(e==='r')s.r++;if(st.p)s.p++;
@@ -651,7 +711,7 @@ function vMonth(){
   let h='<div class="card"><h2><span>'+ym+'</span></h2><table><tr><th>Nom</th><th>Prés.</th><th>½</th><th>Abs.</th><th>Récup</th><th>Prime</th></tr>';
   st.forEach(s=>h+='<tr><td>'+esc(s.n)+'<div class="mut">'+esc(s.team)+'</div></td><td>'+s.h+'</td><td>'+s.n2+'</td><td>'+s.g+'</td><td>'+s.r+'</td><td><b>'+s.p+'</b></td></tr>');
   h+='</table></div>'+vehMonth(ym)+'<div class="card"><h2>Export et sauvegarde</h2>'+
-  '<div class="row"><button onclick="csv()">CSV (Excel)</button><button onclick="backup()">Sauvegarde</button></div>'+
+  '<div class="row"><button onclick="csv()">Export complet du mois (Excel)</button><button onclick="backup()">Sauvegarde</button></div>'+
   '<div class="row"><input type="file" accept=".json" onchange="restore(this)"></div>'+
   '<div class="row"><button onclick="askNotif()">Activer les rappels</button></div>'+
   '<div class="mut">La sauvegarde contient aussi les photos. Faire une sauvegarde chaque semaine.</div></div>';
@@ -662,13 +722,63 @@ function vPlus(){return seg(psub,[['f','Factures'],['m','Mois et export']],'setP
 function dl(name,text,type){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:type}));a.download=name;a.click();
 }
+function q(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'}
+function cr(a){return a.map(q).join(';')+'\n'}
 function csv(){
-  const ym=date.slice(0,7);
-  let t='\ufeffDepartement,Nom,Present,Demi,Absent,Recup,Prime\n';
-  monthStats(ym).forEach(s=>t+=[s.team,s.n,s.h,s.n2,s.g,s.r,s.p].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')+'\n');
-  t+='\nVehicule,Type,Jours utilises,Jours panne\n';
-  vehStats(ym).forEach(x=>t+=[x.n,x.k==='loc'?'Location':'Propre',x.u,x.p].map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')+'\n');
-  dl('pointage-'+ym+'.csv',t,'text/csv');
+  const ym=date.slice(0,7),nd=new Date(parseInt(ym.slice(0,4)),parseInt(ym.slice(5,7)),0).getDate();
+  const days=[];for(let i=1;i<=nd;i++)days.push(i);
+  const dsn=i=>ym+'-'+pad(i);
+  const rl=m=>m.role==='t'?'Topographe':'Manoeuvre';
+  const dpn=m=>db.depts.find(d=>d.id===m.dept).name;
+  let t='\ufeff';
+  t+=cr(['TOPO 6 - EXPORT COMPLET',ym]);
+  t+='\n'+cr(['1. RECAPITULATIF DU MOIS']);
+  t+=cr(['Departement','Role','Nom','Present','Demi-jour','Absent','Recup','Prime']);
+  monthStats(ym).forEach(s=>t+=cr([s.team,s.role,s.n,s.h,s.n2,s.g,s.r,s.p]));
+  t+='\n'+cr(['2. DETAIL JOUR PAR JOUR','P=Present','½=Demi-jour','A=Absent','R=Recup','V=Vendredi','*=Prime']);
+  t+=cr(['Departement','Role','Nom'].concat(days));
+  db.mem.forEach(m=>{
+    t+=cr([dpn(m),rl(m),m.n].concat(days.map(i=>{
+      const d=dsn(i),e=eff(m,d),st=stored(m.id,d);
+      const c=e==='h'?'P':e==='n'?'½':e==='g'?'A':e==='r'?'R':(isFri(d)?'V':'');
+      return c+(st.p?'*':'');
+    })));
+  });
+  t+='\n'+cr(['3. VEHICULES JOUR PAR JOUR','U=Utilise + chauffeur','PANNE','R=Repos']);
+  t+=cr(['Vehicule','Type'].concat(days).concat(['Jours utilises','Jours panne']));
+  db.veh.forEach(v=>{
+    let u=0,p=0;
+    const cells=days.map(i=>{
+      const x=vd(v.id,dsn(i));
+      if(x.s==='u'){u++;const c=x.c||v.drv;return 'U '+(c?nm(c):'')}
+      if(x.s==='p'){p++;return 'PANNE'}
+      if(x.s==='n')return 'R';
+      return '';
+    });
+    t+=cr([v.name,v.kind==='loc'?'Location':'Propre'].concat(cells).concat([u,p]));
+  });
+  t+='\n'+cr(['4. RAPPORTS JOURNALIERS']);
+  t+=cr(['Date','Departement','Brigade (topographe)','Manoeuvres','Travaux realises']);
+  days.forEach(i=>{
+    const d=dsn(i),R=db.rap[d];if(!R)return;
+    Object.keys(R).forEach(k=>{
+      if(k==='_o'||!String(R[k]||'').trim())return;
+      const m=db.mem.find(x=>x.id===k);if(!m)return;
+      const w=db.mem.filter(x=>x.wt===k&&here(x,d)).map(x=>x.n).join(', ');
+      t+=cr([fr(d),dpn(m),m.n,w,R[k]]);
+    });
+    if(R._o&&String(R._o).trim())t+=cr([fr(d),'','Observations','',R._o]);
+  });
+  t+='\n'+cr(['5. MATERIEL (etat actuel)']);
+  t+=cr(['Materiel','N° de serie','Responsable','Accessoires','Derniere verification']);
+  db.items.forEach(it=>t+=cr([it.name,it.serie,it.who?nm(it.who):'En stock',it.acc.map(a=>a.n).join(', '),it.chk?fr(it.chk):'']));
+  t+='\n'+cr(['6. VEHICULES (etat actuel)']);
+  t+=cr(['Vehicule','Matricule','Type','Responsable','Km']);
+  db.veh.forEach(v=>t+=cr([v.name,v.plate,v.kind==='loc'?'Location':'Propre',v.who?nm(v.who):'',v.km]));
+  t+='\n'+cr(['7. FACTURES / BONS / DEPENSES']);
+  t+=cr(['Date','Type','Montant DA','Motif','Saisie']);
+  db.fac.filter(f=>f.date.indexOf(ym)===0).forEach(f=>t+=cr([fr(f.date),f.type,f.amount,f.why,f.done?'Oui':'Non']));
+  dl('pointage-complet-'+ym+'.csv',t,'text/csv');
 }
 async function backup(){const ph=await pAll();dl('topo6-sauvegarde-'+TODAY+'.json',JSON.stringify({db:db,ph:ph}),'application/json')}
 function restore(inp){
