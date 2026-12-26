@@ -322,6 +322,7 @@ function addVeh(){
   if(!n)return alert('Nom du véhicule');
   db.veh.unshift({id:uid(),name:n,plate:f.vplate.value.trim(),who:'',km:'',kind:f.vkind.value,drv:'',hist:[]});save();render();
 }
+function editVeh(id){const v=db.veh.find(x=>x.id===id);const p=prompt('Matricule de '+v.name,v.plate||'');if(p===null)return;v.plate=p.trim();save();render()}
 function openDec(id){decId=decId===id?'':id;render()}
 async function addDec(id){
   const who=document.getElementById('dw').value;if(!who)return alert('Choisir le responsable');
@@ -434,7 +435,7 @@ function vehDay(){
   let h='<div class="card"><h2><span>Véhicules</span></h2>';
   db.veh.forEach(v=>{
     const d=vd(v.id),c=d.c||v.drv||'';
-    h+='<div class="row"><div class="name"><span>'+esc(v.name)+'</span>'+(v.kind==='loc'?'<span class="tag" style="background:var(--half)">Location</span>':'')+'</div>'+
+    h+='<div class="row"><div class="name"><span>'+esc(v.name)+(v.plate?' <span class="mut">'+esc(v.plate)+'</span>':'')+'</span>'+(v.kind==='loc'?'<span class="tag" style="background:var(--half)">Location</span>':'')+'</div>'+
     '<select onchange="setVD(\''+v.id+'\',{c:this.value})">'+membersOpt(c,'Chauffeur')+'</select>'+
     '<div class="seg"><button class="h '+(d.s==='u'?'on':'')+'" onclick="vSetStatus(\''+v.id+'\',\'u\')">Utilisé</button>'+
     '<button class="g '+(d.s==='p'?'on':'')+'" onclick="vSetStatus(\''+v.id+'\',\'p\')">Panne</button>'+
@@ -638,7 +639,7 @@ function vehCard(v){
     '<div class="row"><input id="dn" placeholder="Chocs, rayures, état..."></div>'+
     '<div class="row"><input id="dp" type="file" accept="image/*" multiple></div>'+
     '<button class="add" onclick="addDec(\''+v.id+'\')">Enregistrer la décharge</button></div>';
-  h+='<div class="row"><button class="sm" onclick="openDec(\''+v.id+'\')">Nouvelle décharge</button><button class="sm" onclick="openHist(\''+v.id+'\')">Historique ('+v.hist.length+')</button><button class="sm del" onclick="delObj(\'veh\',\''+v.id+'\')">✕</button></div>';
+  h+='<div class="row"><button class="sm" onclick="openDec(\''+v.id+'\')">Nouvelle décharge</button><button class="sm" onclick="editVeh(\''+v.id+'\')">Matricule</button><button class="sm" onclick="openHist(\''+v.id+'\')">Historique ('+v.hist.length+')</button><button class="sm del" onclick="delObj(\'veh\',\''+v.id+'\')">✕</button></div>';
   if(histId===v.id)v.hist.slice().reverse().forEach(x=>{
     h+='<div class="ed"><b>'+fr(x.d)+' → '+esc(nm(x.who))+'</b><div class="mut">Km : '+esc(x.km||'—')+' '+esc(x.note)+'</div>'+(x.ph.length?'<div class="th">'+x.ph.map(img).join('')+'</div>':'')+'</div>';
   });
