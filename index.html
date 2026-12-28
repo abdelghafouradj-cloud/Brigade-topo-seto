@@ -983,7 +983,7 @@ function XL(){
   const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];
   const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'];
   const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
-  const cache={},sst=[],sidx={},sheets=[];
+  const cache={},sst=[],sidx={},sheets=[],dxfs=[];
   const ix=(a,v)=>{let i=a.indexOf(v);if(i<0){a.push(v);i=a.length-1}return i};
   const esx=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
   function st(o){
@@ -997,7 +997,7 @@ function XL(){
     cache[k]=xfs.length-1;return cache[k];
   }
   function sheet(name){
-    const cells={},merges=[],cw={},rh={};let fz=null;
+    const cells={},merges=[],cw={},rh={},dvs=[],cfs=[];let fz=null;
     const S={
       name:name,
       set(r,c,v,s,f){cells[r+','+c]={r:r,c:c,v:v,s:s||0,f:f}},
@@ -1005,6 +1005,8 @@ function XL(){
         merges.push(cl(c1)+r1+':'+cl(c2)+r2);
         if(s!=null)for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){const k=r+','+c;if(!cells[k])cells[k]={r:r,c:c,v:null,s:s};else cells[k].s=s}
       },
+      validate(ref,list){dvs.push([ref,list])},
+      cf(ref,rules){cfs.push([ref,rules])},
       width(c,w){cw[c]=w},height(r,h){rh[r]=h},freeze(r,c){fz=[r,c]},
       xml(first){
         const rows={};Object.keys(cells).forEach(k=>{const c=cells[k];(rows[c.r]=rows[c.r]||[]).push(c)});
@@ -1021,9 +1023,15 @@ function XL(){
             return '<c r="'+ref+'" s="'+c.s+'" t="s"><v>'+i+'</v></c>';
           }).join('')+'</row>';
         });
+        let pri=0;
+        const cfx=()=>cfs.map(c=>'<conditionalFormatting sqref="'+c[0]+'">'+c[1].map(r=>{
+          const k=JSON.stringify(r);let i=dxfs.indexOf(k);if(i<0){dxfs.push(k);i=dxfs.length-1}
+          return '<cfRule type="cellIs" dxfId="'+i+'" priority="'+(++pri)+'" operator="equal"><formula>"'+esx(r.v)+'"</formula></cfRule>';
+        }).join('')+'</conditionalFormatting>').join('');
+        const dvx=()=>dvs.length?'<dataValidations count="'+dvs.length+'">'+dvs.map(d=>'<dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="0" sqref="'+d[0]+'"><formula1>"'+esx(d[1])+'"</formula1></dataValidation>').join('')+'</dataValidations>':'';
         const cols=Object.keys(cw).map(Number).sort((a,b)=>a-b).map(c=>'<col min="'+c+'" max="'+c+'" width="'+cw[c]+'" customWidth="1"/>').join('');
         const pane=fz?'<pane xSplit="'+(fz[1]-1)+'" ySplit="'+(fz[0]-1)+'" topLeftCell="'+cl(fz[1])+fz[0]+'" activePane="bottomRight" state="frozen"/><selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="'+cl(fz[1])+fz[0]+'" sqref="'+cl(fz[1])+fz[0]+'"/>':'';
-        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+cl(maxC)+maxR+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"'+(first?' tabSelected="1"':'')+'>'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+(cols?'<cols>'+cols+'</cols>':'')+'<sheetData>'+rs.join('')+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+cl(maxC)+maxR+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"'+(first?' tabSelected="1"':'')+'>'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+(cols?'<cols>'+cols+'</cols>':'')+'<sheetData>'+rs.join('')+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+cfx()+dvx()+'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
       }
     };
     sheets.push(S);return S;
@@ -1033,7 +1041,7 @@ function XL(){
     const shx=sheets.map((s,i)=>s.xml(i===0));
     const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RN='http://schemas.openxmlformats.org/officeDocument/2006/relationships',PR='http://schemas.openxmlformats.org/package/2006/relationships';
     const sstx=H+'<sst xmlns="'+NS+'" count="'+sst.length+'" uniqueCount="'+sst.length+'">'+sst.map(s=>'<si><t xml:space="preserve">'+esx(s)+'</t></si>').join('')+'</sst>';
-    const styles=H+'<styleSheet xmlns="'+NS+'"><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="'+borders.length+'">'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const styles=H+'<styleSheet xmlns="'+NS+'"><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="'+borders.length+'">'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles><dxfs count="'+dxfs.length+'">'+dxfs.map(k=>{const r=JSON.parse(k);return '<dxf>'+(r.f?'<font><b/><color rgb="FF'+r.f+'"/></font>':'')+'<fill><patternFill patternType="solid"><fgColor rgb="FF'+r.bg+'"/><bgColor rgb="FF'+r.bg+'"/></patternFill></fill></dxf>'}).join('')+'</dxfs></styleSheet>';
     const n=sheets.length;
     const ct=H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>';
     const rels=H+'<Relationships xmlns="'+PR+'"><Relationship Id="rId1" Type="'+RN+'/officeDocument" Target="xl/workbook.xml"/></Relationships>';
@@ -1104,11 +1112,11 @@ function pointageSheet(x,name,title,ym,people){
     s.set(r,CL+4,cg,cs,'COUNTIF('+rng+',"C")');
     p.codes.forEach((c,i)=>{
       const f=wde(M.first+i)==='Fri';
-      const bg=c==='P'?'C6E0B4':c==='A'?'FF7C80':c==='R'?'9BC2E6':c==='½'?'E2EFDA':(f?'BFBFBF':undefined);
-      s.set(r,4+i,c,x.st({sz:9,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
+      s.set(r,4+i,c,x.st({sz:9,h:'center',bd:1,bg:f?'BFBFBF':undefined,b:1}));
     });
     r++;
   });
+  if(r>10){const rg=cl(4)+'10:'+cl(CL)+(r-1);s.validate(rg,'P,A,R,C,½');s.cf(rg,[{v:'P',bg:'C6E0B4'},{v:'A',bg:'FF7C80'},{v:'R',bg:'9BC2E6'},{v:'C',bg:'F8CBAD'},{v:'½',bg:'E2EFDA'}])}
   s.freeze(10,4);
   return {s:s,r:r+1,CL:CL,TL:TL};
 }
@@ -1138,7 +1146,7 @@ function svTable(x,s,r,ym){
   return r;
 }
 function primeDays(m,ym){const M=mDays(ym);let c=0;for(let i=1;i<=M.nd;i++)if(stored(m.id,ym+'-'+pad(i)).p)c++;return c}
-function primeTable(x,s,r,list){
+function primeTable(x,s,r,list,ref){
   if(!list.length)return r;
   const C=14,tt=x.st({b:1,sz:10,bg:'1F3864',col:'FFFFFF',h:'center',bd:1});
   s.set(r,C,'NOTE DE LA PRIME DE FONCTIONNEMENT',tt);s.merge(r,C,r,C+18,tt);r++;
@@ -1147,11 +1155,11 @@ function primeTable(x,s,r,list){
   s.set(r,C+8,'FONCTION',th);s.merge(r,C+8,r,C+14,th);
   s.set(r,C+15,'JOURS',th);s.merge(r,C+15,r,C+18,th);r++;
   const a=x.st({b:1,sz:10,h:'left',bd:1}),b=x.st({sz:9,h:'left',bd:1}),c=x.st({b:1,sz:11,bg:'FF7C80',h:'center',bd:1});
-  list.forEach(p=>{
+  list.forEach((p,k)=>{
     s.height(r,20);
     s.set(r,C,p.name,a);s.merge(r,C,r,C+7,a);
     s.set(r,C+8,p.fn,b);s.merge(r,C+8,r,C+14,b);
-    s.set(r,C+15,p.days,c);s.merge(r,C+15,r,C+18,c);r++;
+    if(ref)s.set(r,C+15,p.days,c,ref(k));else s.set(r,C+15,p.days,c);s.merge(r,C+15,r,C+18,c);r++;
   });
   return r;
 }
@@ -1196,15 +1204,59 @@ function vehSheet(x,ym){
     s.set(r,CL+4,'',x.st({bd:1}));
     codes.forEach((c,i)=>{
       const f=wde(M.first+i)==='Fri';
-      const bg=c==='P'?'C6E0B4':c==='A'?'FF7C80':c==='R'?'9BC2E6':(f?'BFBFBF':undefined);
-      s.set(r,4+i,c,x.st({sz:9,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
+      s.set(r,4+i,c,x.st({sz:9,h:'center',bd:1,bg:f?'BFBFBF':undefined,b:1}));
     });
     s.set(r,OC,obs,x.st({sz:9,wrap:1,bd:1}));
     r++;
   });
+  if(k){const rg=cl(4)+'10:'+cl(CL)+(9+k);s.validate(rg,'P,A,R');s.cf(rg,[{v:'P',bg:'C6E0B4'},{v:'A',bg:'FF7C80'},{v:'R',bg:'9BC2E6'}])}
   if(!k)s.set(10,2,'Aucun véhicule en location',x.st({i:1,sz:10}));
   s.freeze(10,4);
   return s;
+}
+function primeGrid(x,s,r,ym,mems,withFixed,CL,TL){
+  const M=mDays(ym),nd=M.nd;
+  const rows=[];
+  if(withFixed)(db.fixed||[]).forEach(f=>rows.push({name:f.n,fn:f.fn,cells:Array.from({length:nd},()=>'✓'),fixed:1}));
+  mems.forEach(m=>{
+    const d=primeDays(m,ym);if(!(d>0||(withFixed&&m.role==='t')))return;
+    rows.push({name:fullName(m),fn:fnOf(m),cells:Array.from({length:nd},(_,i)=>{
+      const ds=ym+'-'+pad(i+1),st=stored(m.id,ds);
+      if(st.p)return '✓';
+      return xcode(m,ds)?'✗':'';
+    })});
+  });
+  if(!rows.length)return r;
+  const tt=x.st({b:1,sz:10,bg:'1F3864',col:'FFFFFF',h:'center',bd:1});
+  s.set(r,1,'CALENDRIER DE LA PRIME DE FONCTIONNEMENT   (✓ = prime accordée   ✗ = pas de prime ce jour)',tt);s.merge(r,1,r,TL,tt);s.height(r,20);r++;
+  const H=x.st({b:1,sz:9,bg:'DDEBF7',h:'center',bd:1,wrap:1});
+  s.set(r,1,'N°',H);s.merge(r,1,r+1,1,H);s.set(r,2,'NOM ET PRENOM',H);s.merge(r,2,r+1,2,H);s.set(r,3,'FONCTION',H);s.merge(r,3,r+1,3,H);
+  const hj=x.st({b:1,sz:9,bg:'FF7C80',h:'center',bd:1});
+  s.set(r,CL+1,'JOURS',hj);s.merge(r,CL+1,r+1,CL+4,hj);
+  for(let i=0;i<nd;i++){
+    const f=wde(M.first+i)==='Fri',bg=f?'A6A6A6':'DDEBF7';
+    s.set(r,4+i,i+1,x.st({b:1,sz:9,h:'center',bd:1,bg:bg}));
+    s.set(r+1,4+i,wdf(M.first+i),x.st({sz:8,h:'center',bd:1,bg:bg}));
+  }
+  r+=2;
+  rows.forEach((p,k)=>{
+    s.height(r,21);
+    s.set(r,1,k+1,x.st({sz:9,h:'center',bd:1}));
+    s.set(r,2,p.name,x.st({b:1,sz:10,h:'left',wrap:1,bd:1}));
+    s.set(r,3,p.fn,x.st({sz:9,h:'left',wrap:1,bd:1}));
+    let c=0;
+    p.cells.forEach((v,i)=>{
+      if(v==='✓')c++;
+      const f=wde(M.first+i)==='Fri';
+      s.set(r,4+i,v,x.st({sz:9,h:'center',bd:1,bg:f?'BFBFBF':undefined,b:1}));
+    });
+    const cs=x.st({b:1,sz:11,h:'center',bd:1,bg:'FF7C80'});
+    s.set(r,CL+1,c,cs,'COUNTIF('+cl(4)+r+':'+cl(CL)+r+',"✓")');s.merge(r,CL+1,r,CL+4,cs);
+    r++;
+  });
+  const g0=r-rows.length,rg=cl(4)+g0+':'+cl(CL)+(r-1);
+  s.validate(rg,'✓,✗');s.cf(rg,[{v:'✓',bg:'C6E0B4'},{v:'✗',bg:'FFC7CE',f:'C00000'}]);
+  return r+1;
 }
 function buildXlsx(ym){
   const x=XL(),M=mDays(ym);
@@ -1228,10 +1280,14 @@ function buildXlsx(ym){
   };
   const a=pointageSheet(x,'Suivi','Feuille de pointage mensuel du personnel',ym,fixed.concat(smS.map(mk)));
   let r=remBlock(x,a.s,a.r,rem(smS),a.TL);
-  const r1=svTable(x,a.s,r,ym),r2=primeTable(x,a.s,r,primeList(smS,true));
+  const pS=primeList(smS,true);
+  const r1=svTable(x,a.s,r,ym),r2=r+2+pS.length;
+  const gS=Math.max(r1,r2)+1;
+  primeTable(x,a.s,r,pS,k=>cl(a.CL+1)+(gS+3+k));
+  primeGrid(x,a.s,gS,ym,smS,true,a.CL,a.TL);
   const e=pointageSheet(x,'Études','Feuille de pointage mensuel du personnel — Études',ym,smE.map(mk));
   r=remBlock(x,e.s,e.r,rem(smE),e.TL);
-  primeTable(x,e.s,r,primeList(smE,false));
+  {const pE=primeList(smE,false),q1=r+2+pE.length;primeTable(x,e.s,r,pE,k=>cl(e.CL+1)+(q1+4+k));primeGrid(x,e.s,q1+1,ym,smE,false,e.CL,e.TL)}
   vehSheet(x,ym);
   return x.build();
 }
