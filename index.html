@@ -990,7 +990,7 @@ function XL(){
     o=o||{};const k=JSON.stringify(o);if(cache[k]!=null)return cache[k];
     const f='<font>'+(o.b?'<b/>':'')+(o.i?'<i/>':'')+'<sz val="'+(o.sz||11)+'"/>'+(o.col?'<color rgb="FF'+o.col+'"/>':'')+'<name val="Calibri"/></font>';
     const fi=o.bg?'<fill><patternFill patternType="solid"><fgColor rgb="FF'+o.bg+'"/><bgColor indexed="64"/></patternFill></fill>':null;
-    const side=s=>o.bd?'<'+s+' style="thin"><color rgb="FF7F7F7F"/></'+s+'>':'<'+s+'/>';
+    const side=s=>o.bd?'<'+s+' style="thin"><color rgb="FF7F7F7F"/></'+s+'>':(o.bb&&s==='bottom')?'<bottom style="medium"><color rgb="FFC00000"/></bottom>':'<'+s+'/>';
     const bd='<border>'+side('left')+side('right')+side('top')+side('bottom')+'<diagonal/></border>';
     const al='<alignment horizontal="'+(o.h||'general')+'" vertical="'+(o.v||'center')+'"'+(o.wrap?' wrapText="1"':'')+(o.rot?' textRotation="'+o.rot+'"':'')+'/>';
     xfs.push('<xf numFmtId="0" fontId="'+ix(fonts,f)+'" fillId="'+(fi?ix(fills,fi):0)+'" borderId="'+ix(borders,bd)+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'+al+'</xf>');
@@ -1051,134 +1051,159 @@ function XL(){
   }
   return {st:st,sheet:sheet,build:build};
 }
-function pointageSheet(x,name,sub,ym,people){
-  const M=mDays(ym),nd=M.nd,C0=7,CL=C0+nd-1;
+const WDF=['D','L','M','M','J','V','S'];
+const wdf=n=>WDF[new Date(n*864e5).getUTCDay()];
+function letterhead(x,s,lastCol){
+  const a=x.st({b:1,i:1,sz:30,col:'C00000',h:'left',bb:1});
+  s.set(1,1,'SETO',a);s.merge(1,1,3,3,a);
+  const ar=x.st({b:1,sz:16,col:'1F3864',h:'right'}),fr2=x.st({b:1,sz:11,col:'1F3864',h:'right'}),sm=x.st({sz:8,h:'right',bb:1});
+  s.set(1,4,'شركة الدراسات التقنية وهران',ar);s.merge(1,4,1,lastCol,ar);
+  s.set(2,4,"SOCIETE D'ETUDES TECHNIQUES D'ORAN",fr2);s.merge(2,4,2,lastCol,fr2);
+  s.set(3,4,"Société par actions au capital de 400.000.000,00 DA — Rond-point les Castors, BP 9977 El-Makkari 31007 — Oran — Tél : (041) 74 76 68 — Fax : (041) 74 76 69",sm);s.merge(3,4,3,lastCol,sm);
+  s.height(1,26);s.height(2,17);s.height(3,16);s.height(4,8);
+}
+function pointageSheet(x,name,title,ym,people){
+  const M=mDays(ym),nd=M.nd,CL=3+nd,TL=CL+4;
   const s=x.sheet(name);
-  const sT=x.st({b:1,sz:14,h:'center'}),sS=x.st({b:1,sz:12,h:'center'});
-  s.set(1,1,sub,sS);s.merge(1,1,1,CL,sS);
-  s.set(2,1,'Mois de '+monthTitle(ym)+' ( Projet: Souk-Ahras )',sT);s.merge(2,1,2,CL,sT);
-  s.height(1,22);s.height(2,24);s.height(4,76);
-  const lg=(c,t,bg,col)=>s.set(4,c,t,x.st({b:1,sz:12,bg:bg,col:col,h:'center',bd:1}));
-  lg(3,'A','FF0000','FFFFFF');lg(4,'P','A9D08E');lg(5,'C','F8CBAD');lg(6,'R','9BC2E6');
-  const hd=(c,t,bg)=>s.set(5,c,t,x.st({b:1,sz:10,bg:bg,h:'center',bd:1,wrap:1}));
-  hd(1,'NOM ET PRENOM','00B0F0');hd(2,'FONCTION','00B0F0');hd(3,'ABSENT','FF7C80');hd(4,'PRESENT','A9D08E');hd(5,'Congé','F8CBAD');hd(6,'Récupération','9BC2E6');
+  letterhead(x,s,TL);
+  const sT=x.st({b:1,sz:14,h:'center'}),sM=x.st({b:1,sz:12,col:'C00000',h:'center'});
+  s.set(5,1,title,sT);s.merge(5,1,5,TL,sT);s.height(5,22);
+  s.set(6,1,'Mois de '+monthTitle(ym)+' ( Projet : Souk-Ahras )',sM);s.merge(6,1,6,TL,sM);s.height(6,19);
+  s.height(7,18);
+  const lg=(c1,c2,t,bg,col)=>{const st=x.st({b:1,sz:9,bg:bg,col:col,h:'center',bd:1});s.set(7,c1,t,st);s.merge(7,c1,7,c2,st)};
+  lg(2,2,'P = Présent','C6E0B4');lg(3,3,'A = Absent','FF7C80');lg(4,10,'R = Récupération','9BC2E6');lg(11,16,'C = Congé','F8CBAD');
+  const H=x.st({b:1,sz:9,bg:'1F3864',col:'FFFFFF',h:'center',bd:1,wrap:1});
+  s.set(8,1,'N°',H);s.merge(8,1,9,1,H);
+  s.set(8,2,'NOM ET PRENOM',H);s.merge(8,2,9,2,H);
+  s.set(8,3,'FONCTION',H);s.merge(8,3,9,3,H);
+  const tl=['P','A','R','C'];
+  tl.forEach((t,i)=>{const st=x.st({b:1,sz:9,bg:t==='P'?'548235':t==='A'?'C00000':t==='R'?'2E75B6':'C55A11',col:'FFFFFF',h:'center',bd:1});s.set(8,CL+1+i,t,st);s.merge(8,CL+1+i,9,CL+1+i,st)});
   for(let i=0;i<nd;i++){
     const n=M.first+i,f=wde(n)==='Fri';
-    s.set(4,C0+i,fr(fd(n)),x.st({sz:9,rot:90,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
-    s.set(5,C0+i,wde(n),x.st({b:1,sz:9,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
+    const bg=f?'A6A6A6':'DDEBF7';
+    s.set(8,4+i,i+1,x.st({b:1,sz:9,h:'center',bd:1,bg:bg}));
+    s.set(9,4+i,wdf(n),x.st({sz:8,h:'center',bd:1,bg:bg}));
   }
-  s.width(1,26);s.width(2,22);s.width(3,9);s.width(4,10);s.width(5,8);s.width(6,13);
-  for(let i=0;i<nd;i++)s.width(C0+i,4.3);
-  s.height(5,30);
-  let r=6;
-  people.forEach(p=>{
-    s.height(r,30);
-    s.set(r,1,p.name,x.st({b:1,sz:10,h:'center',wrap:1,bd:1}));
-    s.set(r,2,p.fn,x.st({sz:10,h:'center',wrap:1,bd:1}));
-    const rng=cl(C0)+r+':'+cl(CL)+r;
+  s.width(1,4);s.width(2,26);s.width(3,22);
+  for(let i=0;i<nd;i++)s.width(4+i,3.3);
+  for(let i=1;i<=4;i++)s.width(CL+i,5);
+  s.height(8,16);s.height(9,14);
+  let r=10;
+  people.forEach((p,k)=>{
+    s.height(r,21);
+    s.set(r,1,k+1,x.st({sz:9,h:'center',bd:1}));
+    s.set(r,2,p.name,x.st({b:1,sz:10,h:'left',wrap:1,bd:1}));
+    s.set(r,3,p.fn,x.st({sz:9,h:'left',wrap:1,bd:1}));
+    const rng=cl(4)+r+':'+cl(CL)+r;
     let a=0,pr=0,cg=0,re=0;
     p.codes.forEach(c=>{if(c==='A')a++;else if(c==='P')pr++;else if(c==='½')pr+=0.5;else if(c==='C')cg++;else if(c==='R')re++});
-    const cs=x.st({b:1,sz:10,h:'center',bd:1});
-    s.set(r,3,a,cs,'COUNTIF('+rng+',"A")');
-    s.set(r,4,pr,cs,'COUNTIF('+rng+',"P")+0.5*COUNTIF('+rng+',"½")');
-    s.set(r,5,cg,cs,'COUNTIF('+rng+',"C")');
-    s.set(r,6,re,cs,'COUNTIF('+rng+',"R")');
+    const cs=x.st({b:1,sz:10,h:'center',bd:1,bg:'F2F2F2'});
+    s.set(r,CL+1,pr,cs,'COUNTIF('+rng+',"P")+0.5*COUNTIF('+rng+',"½")');
+    s.set(r,CL+2,a,cs,'COUNTIF('+rng+',"A")');
+    s.set(r,CL+3,re,cs,'COUNTIF('+rng+',"R")');
+    s.set(r,CL+4,cg,cs,'COUNTIF('+rng+',"C")');
     p.codes.forEach((c,i)=>{
-      const n=M.first+i,f=wde(n)==='Fri';
+      const f=wde(M.first+i)==='Fri';
       const bg=c==='P'?'C6E0B4':c==='A'?'FF7C80':c==='R'?'9BC2E6':c==='½'?'E2EFDA':(f?'BFBFBF':undefined);
-      s.set(r,C0+i,c,x.st({sz:10,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
+      s.set(r,4+i,c,x.st({sz:9,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
     });
     r++;
   });
-  s.freeze(6,C0);
-  return {s:s,r:r+1,CL:CL};
+  s.freeze(10,4);
+  return {s:s,r:r+1,CL:CL,TL:TL};
 }
-function remBlock(x,s,r,lines,CL){
+function remBlock(x,s,r,lines,TL){
   if(!lines.length)return r;
   const hs=x.st({b:1,sz:10,col:'C00000'}),ls=x.st({sz:10,i:1,wrap:1,v:'top'});
-  s.set(r,1,'Remarque :',hs);r++;
-  lines.forEach(t=>{s.set(r,1,t,ls);s.merge(r,1,r,CL,ls);s.height(r,18);r++});
+  s.set(r,1,'Remarque :',hs);s.merge(r,1,r,3,hs);r++;
+  lines.forEach(t=>{s.set(r,2,t,ls);s.merge(r,2,r,TL,ls);s.height(r,17);r++});
   return r+1;
 }
 function svTable(x,s,r,ym){
   const rows=(db.sv||[]).filter(q=>svDays(q,ym)>0);
   if(!rows.length)return r;
-  const hs=x.st({b:1,sz:11,bg:'D9D9D9',h:'center',bd:1});
-  s.set(r,1,'POINTAGE VEHICULES PERSONNEL',hs);s.merge(r,1,r,12,hs);s.height(r,22);r++;
-  const th=x.st({b:1,sz:10,bg:'EDEDED',h:'center',bd:1,wrap:1});
-  s.set(r,1,'N° / VEHICULE',th);s.set(r,2,'NOM ET PRENOM',th);
-  s.set(r,3,'IMMATRICULATION',th);s.merge(r,3,r,4,th);
-  s.set(r,5,'Nbr/j',th);s.merge(r,5,r,6,th);
-  s.set(r,7,'PERIODE',th);s.merge(r,7,r,12,th);s.height(r,22);r++;
-  const td=x.st({sz:10,h:'center',bd:1,wrap:1}),tb=x.st({sz:10,b:1,h:'center',bd:1,wrap:1});
+  const tt=x.st({b:1,sz:10,bg:'1F3864',col:'FFFFFF',h:'center',bd:1});
+  s.set(r,1,'POINTAGE VEHICULES SETO (jours de conduite)',tt);s.merge(r,1,r,12,tt);s.height(r,20);r++;
+  const th=x.st({b:1,sz:9,bg:'DDEBF7',h:'center',bd:1,wrap:1});
+  s.set(r,1,'N°',th);s.set(r,2,'NOM ET PRENOM',th);s.set(r,3,'VEHICULE',th);
+  s.set(r,4,'PERIODE',th);s.merge(r,4,r,9,th);s.set(r,10,'Nbr/j',th);s.merge(r,10,r,12,th);s.height(r,17);r++;
+  const td=x.st({sz:9,h:'center',bd:1,wrap:1}),tb=x.st({b:1,sz:10,h:'left',bd:1,wrap:1}),tn=x.st({b:1,sz:10,h:'center',bd:1,bg:'F2F2F2'});
   rows.forEach((q,i)=>{
-    s.height(r,26);
-    s.set(r,1,(i+1)+' - Location',td);s.set(r,2,q.who,tb);
-    s.set(r,3,q.v,tb);s.merge(r,3,r,4,tb);
-    s.set(r,5,svDays(q,ym)+'J',tb);s.merge(r,5,r,6,tb);
-    s.set(r,7,svPeriod(q,ym),td);s.merge(r,7,r,12,td);
+    s.height(r,20);
+    s.set(r,1,i+1,td);s.set(r,2,q.who,tb);s.set(r,3,q.v,td);
+    s.set(r,4,svPeriod(q,ym),td);s.merge(r,4,r,9,td);
+    s.set(r,10,svDays(q,ym),tn);s.merge(r,10,r,12,tn);
     r++;
   });
-  return r+1;
+  return r;
 }
 function primeDays(m,ym){const M=mDays(ym);let c=0;for(let i=1;i<=M.nd;i++)if(stored(m.id,ym+'-'+pad(i)).p)c++;return c}
-function primeSheet(x,ym,list){
-  const s=x.sheet('Prime');
-  const sT=x.st({b:1,sz:14,h:'center'}),sS=x.st({b:1,sz:11,h:'center'});
-  s.set(1,1,'NOTE DE LA PRIME DE FONCTIONNEMENT',sT);s.merge(1,1,1,3,sT);
-  s.set(2,1,'Mois de '+monthTitle(ym)+' ( Projet: Souk-Ahras )',sS);s.merge(2,1,2,3,sS);
-  s.height(1,24);s.height(2,20);
-  const hd=x.st({b:1,sz:10,bg:'00B0F0',h:'center',bd:1});
-  s.set(4,1,'NOM ET PRENOM',hd);s.set(4,2,'FONCTION',hd);s.set(4,3,'JOURS',hd);s.height(4,24);
-  const a=x.st({b:1,sz:11,h:'center',wrap:1,bd:1}),b=x.st({sz:10,h:'center',wrap:1,bd:1}),c=x.st({b:1,sz:12,bg:'FF5050',h:'center',bd:1});
-  let r=5;
-  list.forEach(p=>{s.height(r,30);s.set(r,1,p.name,a);s.set(r,2,p.fn,b);s.set(r,3,p.days,c);r++});
-  s.width(1,30);s.width(2,26);s.width(3,10);
-  return s;
+function primeTable(x,s,r,list){
+  if(!list.length)return r;
+  const C=14,tt=x.st({b:1,sz:10,bg:'1F3864',col:'FFFFFF',h:'center',bd:1});
+  s.set(r,C,'NOTE DE LA PRIME DE FONCTIONNEMENT',tt);s.merge(r,C,r,C+18,tt);r++;
+  const th=x.st({b:1,sz:9,bg:'DDEBF7',h:'center',bd:1});
+  s.set(r,C,'NOM ET PRENOM',th);s.merge(r,C,r,C+7,th);
+  s.set(r,C+8,'FONCTION',th);s.merge(r,C+8,r,C+14,th);
+  s.set(r,C+15,'JOURS',th);s.merge(r,C+15,r,C+18,th);r++;
+  const a=x.st({b:1,sz:10,h:'left',bd:1}),b=x.st({sz:9,h:'left',bd:1}),c=x.st({b:1,sz:11,bg:'FF7C80',h:'center',bd:1});
+  list.forEach(p=>{
+    s.height(r,20);
+    s.set(r,C,p.name,a);s.merge(r,C,r,C+7,a);
+    s.set(r,C+8,p.fn,b);s.merge(r,C+8,r,C+14,b);
+    s.set(r,C+15,p.days,c);s.merge(r,C+15,r,C+18,c);r++;
+  });
+  return r;
 }
 function vehSheet(x,ym){
-  const M=mDays(ym),nd=M.nd,C0=7,CL=C0+nd-1,OC=CL+1;
+  const M=mDays(ym),nd=M.nd,CL=3+nd,TL=CL+4,OC=TL+1;
   const s=x.sheet('Véhicules location');
-  const sT=x.st({b:1,sz:14,h:'center'}),sS=x.st({b:1,sz:12,h:'center'});
-  s.set(1,1,'Pointage des véhicules en location',sS);s.merge(1,1,1,OC,sS);
-  s.set(2,1,'Mois de '+monthTitle(ym)+' ( Projet: Souk-Ahras )',sT);s.merge(2,1,2,OC,sT);
-  s.height(1,22);s.height(2,24);s.height(4,76);
-  const lg=(c,t,bg,col)=>s.set(4,c,t,x.st({b:1,sz:12,bg:bg,col:col,h:'center',bd:1}));
-  lg(4,'P','A9D08E');lg(5,'A','FF0000','FFFFFF');lg(6,'R','9BC2E6');
-  const hd=(c,t,bg)=>s.set(5,c,t,x.st({b:1,sz:10,bg:bg,h:'center',bd:1,wrap:1}));
-  hd(1,'VEHICULE','00B0F0');hd(2,'IMMATRICULATION','00B0F0');hd(3,'CHAUFFEUR','00B0F0');hd(4,'EN SERVICE','A9D08E');hd(5,'PANNE','FF7C80');hd(6,'REPOS','9BC2E6');hd(OC,'OBSERVATION','00B0F0');
+  letterhead(x,s,OC);
+  const sT=x.st({b:1,sz:14,h:'center'}),sM=x.st({b:1,sz:12,col:'C00000',h:'center'});
+  s.set(5,1,'Pointage des véhicules en location',sT);s.merge(5,1,5,OC,sT);s.height(5,22);
+  s.set(6,1,'Mois de '+monthTitle(ym)+' ( Projet : Souk-Ahras )',sM);s.merge(6,1,6,OC,sM);s.height(6,19);
+  s.height(7,18);
+  const lg=(c1,c2,t,bg)=>{const st=x.st({b:1,sz:9,bg:bg,h:'center',bd:1});s.set(7,c1,t,st);s.merge(7,c1,7,c2,st)};
+  lg(2,2,'P = En service','C6E0B4');lg(3,3,'A = Panne / garage','FF7C80');lg(4,10,'R = Repos','9BC2E6');
+  const H=x.st({b:1,sz:9,bg:'1F3864',col:'FFFFFF',h:'center',bd:1,wrap:1});
+  s.set(8,1,'N°',H);s.merge(8,1,9,1,H);s.set(8,2,'VEHICULE',H);s.merge(8,2,9,2,H);s.set(8,3,'IMMATRICULATION',H);s.merge(8,3,9,3,H);
+  ['P','A','R'].forEach((t,i)=>{const st=x.st({b:1,sz:9,bg:t==='P'?'548235':t==='A'?'C00000':'2E75B6',col:'FFFFFF',h:'center',bd:1});s.set(8,CL+1+i,t,st);s.merge(8,CL+1+i,9,CL+1+i,st)});
+  s.set(8,CL+4,'',H);s.merge(8,CL+4,9,CL+4,H);
+  s.set(8,OC,'OBSERVATION',H);s.merge(8,OC,9,OC,H);
   for(let i=0;i<nd;i++){
-    const n=M.first+i,f=wde(n)==='Fri';
-    s.set(4,C0+i,fr(fd(n)),x.st({sz:9,rot:90,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
-    s.set(5,C0+i,wde(n),x.st({b:1,sz:9,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
+    const n=M.first+i,f=wde(n)==='Fri',bg=f?'A6A6A6':'DDEBF7';
+    s.set(8,4+i,i+1,x.st({b:1,sz:9,h:'center',bd:1,bg:bg}));
+    s.set(9,4+i,wdf(n),x.st({sz:8,h:'center',bd:1,bg:bg}));
   }
-  s.width(1,22);s.width(2,16);s.width(3,18);s.width(4,10);s.width(5,9);s.width(6,9);s.width(OC,46);
-  for(let i=0;i<nd;i++)s.width(C0+i,4.3);
-  s.height(5,30);
-  let r=6;
+  s.width(1,4);s.width(2,26);s.width(3,22);
+  for(let i=0;i<nd;i++)s.width(4+i,3.3);
+  for(let i=1;i<=4;i++)s.width(CL+i,5);
+  s.width(OC,44);
+  let r=10,k=0;
   db.veh.filter(v=>v.kind==='loc').forEach(v=>{
-    s.height(r,32);
-    const codes=[];let drv=v.drv||'';
-    for(let i=1;i<=nd;i++){const q=vd(v.id,ym+'-'+pad(i));codes.push(q.s==='u'?'P':q.s==='p'?'A':q.s==='n'?'R':'');if(q.s==='u'&&q.c)drv=q.c}
+    k++;s.height(r,30);
+    const codes=[];
+    for(let i=1;i<=nd;i++){const q=vd(v.id,ym+'-'+pad(i));codes.push(q.s==='u'?'P':q.s==='p'?'A':q.s==='n'?'R':'')}
     let p=0,a=0,re=0;codes.forEach(c=>{if(c==='P')p++;else if(c==='A')a++;else if(c==='R')re++});
     const ranges=[];let st0=-1;
-    codes.concat(['']).forEach((c,i)=>{if(c==='A'&&st0<0)st0=i;if(c!=='A'&&st0>=0){ranges.push('Panne du '+sh(M.first+st0)+' au '+sh(M.first+i-1));st0=-1}});
+    codes.concat(['']).forEach((c,i)=>{if(c==='A'&&st0<0)st0=i;if(c!=='A'&&st0>=0){ranges.push('Panne / garage du '+sh(M.first+st0)+' au '+sh(M.first+i-1));st0=-1}});
     const obs=[v.note||''].concat(ranges).filter(Boolean).join(' — ');
-    s.set(r,1,v.name,x.st({b:1,sz:10,h:'center',wrap:1,bd:1}));
-    s.set(r,2,v.plate||'',x.st({sz:10,h:'center',wrap:1,bd:1}));
-    s.set(r,3,drv?nm(drv):'',x.st({sz:10,h:'center',wrap:1,bd:1}));
-    const rng=cl(C0)+r+':'+cl(CL)+r,cs=x.st({b:1,sz:10,h:'center',bd:1});
-    s.set(r,4,p,cs,'COUNTIF('+rng+',"P")');s.set(r,5,a,cs,'COUNTIF('+rng+',"A")');s.set(r,6,re,cs,'COUNTIF('+rng+',"R")');
+    s.set(r,1,k,x.st({sz:9,h:'center',bd:1}));
+    s.set(r,2,v.name,x.st({b:1,sz:10,h:'left',wrap:1,bd:1}));
+    s.set(r,3,v.plate||'',x.st({sz:9,h:'left',wrap:1,bd:1}));
+    const rng=cl(4)+r+':'+cl(CL)+r,cs=x.st({b:1,sz:10,h:'center',bd:1,bg:'F2F2F2'});
+    s.set(r,CL+1,p,cs,'COUNTIF('+rng+',"P")');s.set(r,CL+2,a,cs,'COUNTIF('+rng+',"A")');s.set(r,CL+3,re,cs,'COUNTIF('+rng+',"R")');
+    s.set(r,CL+4,'',x.st({bd:1}));
     codes.forEach((c,i)=>{
       const f=wde(M.first+i)==='Fri';
       const bg=c==='P'?'C6E0B4':c==='A'?'FF7C80':c==='R'?'9BC2E6':(f?'BFBFBF':undefined);
-      s.set(r,C0+i,c,x.st({sz:10,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
+      s.set(r,4+i,c,x.st({sz:9,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
     });
-    s.set(r,OC,obs,x.st({sz:10,wrap:1,bd:1}));
+    s.set(r,OC,obs,x.st({sz:9,wrap:1,bd:1}));
     r++;
   });
-  if(r===6){s.set(6,1,'Aucun véhicule en location',x.st({i:1,sz:10}))}
-  s.freeze(6,C0);
+  if(!k)s.set(10,2,'Aucun véhicule en location',x.st({i:1,sz:10}));
+  s.freeze(10,4);
   return s;
 }
 function buildXlsx(ym){
@@ -1191,21 +1216,22 @@ function buildXlsx(ym){
     const out=[];
     for(let i=1;i<=M.nd;i++){
       const d=dsn(i),ns=list.filter(m=>eff(m,d)==='i').map(fullName);
-      if(ns.length)out.push('Le '+fr(d)+' : intempéries — '+ns.join(', ')+' pointé(s) présent(s) (pour l\'attachement).');
+      if(ns.length)out.push('Le '+fr(d)+' : intempéries déclarées par '+ns.join(', ')+'.');
     }
     return out;
   };
   const smS=sortedMem(dpS),smE=sortedMem(dpE);
-  const a=pointageSheet(x,'Suivi','Feuille de pointage mensuel du personnel — SUIVI',ym,fixed.concat(smS.map(mk)));
-  let r=remBlock(x,a.s,a.r,rem(smS),a.CL);
-  svTable(x,a.s,r,ym);
-  const pl=fixed.map(f=>({name:f.name,fn:f.fn,days:M.nd}));
-  const seen={};
-  smS.filter(m=>m.role==='t').forEach(m=>{seen[m.id]=1;pl.push({name:fullName(m),fn:fnOf(m),days:primeDays(m,ym)})});
-  db.mem.forEach(m=>{if(seen[m.id])return;const d=primeDays(m,ym);if(d>0)pl.push({name:fullName(m),fn:fnOf(m),days:d})});
-  primeSheet(x,ym,pl);
-  const e=pointageSheet(x,'Études','Feuille de pointage mensuel du personnel — ÉTUDES',ym,smE.map(mk));
-  remBlock(x,e.s,e.r,rem(smE),e.CL);
+  const primeList=(mem,withFixed)=>{
+    const pl=withFixed?fixed.map(f=>({name:f.name,fn:f.fn,days:M.nd})):[];
+    mem.forEach(m=>{const d=primeDays(m,ym);if(d>0||(m.role==='t'&&withFixed))pl.push({name:fullName(m),fn:fnOf(m),days:d})});
+    return pl;
+  };
+  const a=pointageSheet(x,'Suivi','Feuille de pointage mensuel du personnel',ym,fixed.concat(smS.map(mk)));
+  let r=remBlock(x,a.s,a.r,rem(smS),a.TL);
+  const r1=svTable(x,a.s,r,ym),r2=primeTable(x,a.s,r,primeList(smS,true));
+  const e=pointageSheet(x,'Études','Feuille de pointage mensuel du personnel — Études',ym,smE.map(mk));
+  r=remBlock(x,e.s,e.r,rem(smE),e.TL);
+  primeTable(x,e.s,r,primeList(smE,false));
   vehSheet(x,ym);
   return x.build();
 }
