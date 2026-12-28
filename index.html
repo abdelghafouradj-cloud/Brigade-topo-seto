@@ -38,6 +38,7 @@ button.sm{padding:4px 10px;min-height:32px;font-size:14px}
 .seg .on.h{background:var(--ok);color:#fff;border-color:var(--ok)}
 .seg .on.g{background:var(--no);color:#fff;border-color:var(--no)}
 .seg .on.n{background:var(--half);color:#fff;border-color:var(--half)}
+.seg .on.i{background:#6a5acd;color:#fff;border-color:#6a5acd}
 .seg .on.r{background:var(--rec);color:#fff;border-color:var(--rec)}
 .prime.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .add{background:var(--brand);color:#fff;border:0;width:100%}
@@ -156,6 +157,8 @@ function defaultVeh(){
 function fixup(){
   db.vday=db.vday||{};db.rap=db.rap||{};db.items=db.items||[];db.veh=db.veh||[];db.fac=db.fac||[];db.days=db.days||{};
   db.veh.forEach(v=>{if(!v.kind)v.kind='own';if(v.drv===undefined)v.drv=''});
+  db.sv=db.sv||[];
+  if(!db.fixed)db.fixed=[{n:'ZEGHAD Walid',fn:'Ingénieur chef mission'},{n:'AOUADJ Abdelghafour',fn:'Ingénieur Topo'}];
   if(db.rv!==2){db.rv=2;planRot(db)}
   if(!db.fB){db.fB=1;if(!db.mem.some(m=>/belka/i.test(m.n)))db.mem.push({id:uid(),n:'Belkacem',role:'m',dept:'su',wt:'',local:true,cyc:null})}
 }
@@ -238,18 +241,18 @@ function postpone(mid,k){const m=db.mem.find(x=>x.id===mid);m.cyc.ext=(m.cyc.ext
 
 /* ---------- pointage ---------- */
 function stored(mid,d){return ((db.days[d]||{})[mid])||{}}
-function eff(m,d){const s=stored(m.id,d).s;if(s)return s;return isRest(m,dn(d))?'r':''}
+function eff(m,d){const s=stored(m.id,d).s;if(s)return s;if(m.cyc&&m.cyc.v&&d<m.cyc.v)return '';return isRest(m,dn(d))?'r':''}
 function dd(mid){return stored(mid,date)}
 function setDD(mid,patch){db.days[date]=db.days[date]||{};db.days[date][mid]=Object.assign({},dd(mid),patch);save();render()}
 function setStatus(mid,s){
   const m=db.mem.find(x=>x.id===mid);
   const ns=dd(mid).s===s?'':s;
   const e=ns||(isRest(m,dn(date))?'r':'');
-  setDD(mid,{s:ns,p:(e==='g'||e==='r')?false:dd(mid).p});
+  setDD(mid,{s:ns,p:e==='g'?false:dd(mid).p});
 }
 function togglePrime(mid){
   const m=db.mem.find(x=>x.id===mid),e=eff(m,date);
-  if(e==='g'||e==='r')return;
+  if(e==='g')return;
   setDD(mid,{p:!dd(mid).p});
 }
 function allPresent(did){
@@ -258,7 +261,7 @@ function allPresent(did){
   save();render();
 }
 function incomplete(d){if(isFri(d))return false;return db.mem.some(m=>eff(m,d)==='')}
-const here=(m,d)=>{const e=eff(m,d);return e==='h'||e==='n'};
+const here=(m,d)=>{const e=eff(m,d);return e==='h'||e==='n'||e==='i'};
 
 /* ---------- gestion ---------- */
 function addMember(did,role){
@@ -279,7 +282,7 @@ function saveCyc(mid){
   let a;
   if(mode==='n'){if(!cn)return alert('Saisir le nombre de jours');a=fd(T0-(cn-1))}
   else{if(!cd)return alert('Choisir la date');a=mode==='w'?cd:fd(dn(cd)+r)}
-  m.cyc={a:a,w:w,r:r,ext:0};editId='';save();render();
+  m.cyc={a:a,w:w,r:r,ext:0,v:TODAY};editId='';save();render();
 }
 function clearCyc(mid){db.mem.find(x=>x.id===mid).cyc=null;editId='';save();render()}
 function edit(mid){editId=editId===mid?'':mid;render()}
@@ -383,10 +386,11 @@ function memberRow(m){
     const tops=group(db.depts.find(x=>x.id===m.dept),'t');
     h+='<select class="sel" onchange="setWith(\''+m.id+'\',this.value)"><option value="">Avec ?</option>'+tops.map(t=>'<option value="'+t.id+'" '+(m.wt===t.id?'selected':'')+'>'+esc(t.n)+'</option>').join('')+'</select>';
   }
-  h+='<button class="sm del" onclick="delMember(\''+m.id+'\')">✕</button></div>'+
+  h+='<button class="sm" onclick="editInfo(\''+m.id+'\')">✎</button><button class="sm del" onclick="delMember(\''+m.id+'\')">✕</button></div>'+
   '<div class="seg">'+
   '<button class="h '+(e==='h'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'h\')">Présent</button>'+
   '<button class="n '+(e==='n'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'n\')">½ jour</button>'+
+  '<button class="i '+(e==='i'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'i\')">Intemp.</button>'+
   '<button class="g '+(e==='g'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'g\')">Absent</button>'+
   (1?'<button class="r '+(e==='r'?'on':'')+'" onclick="setStatus(\''+m.id+'\',\'r\')">Récup</button>':'')+'</div>'+
   '<button class="prime '+(d.p?'on':'')+'" onclick="togglePrime(\''+m.id+'\')">Prime '+(d.p?'✓':'?')+'</button></div>';
@@ -523,7 +527,7 @@ function vCal(){
   h+='</tr>';
   ppl.forEach(m=>{
     h+='<tr><td class="sk">'+esc(m.n)+'</td>';
-    for(let i=0;i<nd;i++){const n=first+i,r=isRest(m,n);h+='<td class="'+(r?'cr':'cw')+(wdn(n)==='ven'?' fr':'')+(n===T0?' tdy':'')+'">'+(r?'R':'')+'</td>'}
+    for(let i=0;i<nd;i++){const n=first+i,c=calState(m,n);h+='<td class="'+(c==='r'?'cr':c==='w'?'cw':c==='a'?'bad':'')+(wdn(n)==='ven'?' fr':'')+(n===T0?' tdy':'')+'">'+(c==='r'?'R':c==='a'?'A':'')+'</td>'}
     h+='</tr>';
   });
   db.depts.forEach(dp=>{
@@ -632,6 +636,7 @@ function vehCard(v){
   let h='<div class="item"><div class="row" style="margin:0"><b style="flex:1">'+esc(v.name)+' <span class="mut">'+esc(v.plate)+'</span>'+(v.kind==='loc'?' <span class="tag" style="background:var(--half)">Location</span>':'')+'</b><span class="tag '+(v.who?'out':'in')+'">'+(v.who?esc(nm(v.who)):'Sans responsable')+'</span></div>'+
   '<div class="mut">Km : '+esc(v.km||'—')+(last?' — depuis le '+fr(last.d):'')+'</div>';
   if(last&&last.ph.length)h+='<div class="th">'+last.ph.map(img).join('')+'</div>';
+  if(v.note)h+='<div class="mut">📝 '+esc(v.note)+'</div>';
   if(last&&last.note)h+='<div class="mut">'+esc(last.note)+'</div>';
   if(decId===v.id)h+='<div class="ed"><div class="mut">Le responsable actuel le reste jusqu\'à cette décharge.</div>'+
     '<div class="row"><select id="dw">'+membersOpt('','Nouveau responsable')+'</select></div>'+
@@ -639,7 +644,7 @@ function vehCard(v){
     '<div class="row"><input id="dn" placeholder="Chocs, rayures, état..."></div>'+
     '<div class="row"><input id="dp" type="file" accept="image/*" multiple></div>'+
     '<button class="add" onclick="addDec(\''+v.id+'\')">Enregistrer la décharge</button></div>';
-  h+='<div class="row"><button class="sm" onclick="openDec(\''+v.id+'\')">Nouvelle décharge</button><button class="sm" onclick="editVeh(\''+v.id+'\')">Matricule</button><button class="sm" onclick="openHist(\''+v.id+'\')">Historique ('+v.hist.length+')</button><button class="sm del" onclick="delObj(\'veh\',\''+v.id+'\')">✕</button></div>';
+  h+='<div class="row"><button class="sm" onclick="openDec(\''+v.id+'\')">Nouvelle décharge</button><button class="sm" onclick="editVeh(\''+v.id+'\')">Matricule</button><button class="sm" onclick="editNote(\''+v.id+'\')">Note</button><button class="sm" onclick="openHist(\''+v.id+'\')">Historique ('+v.hist.length+')</button><button class="sm del" onclick="delObj(\'veh\',\''+v.id+'\')">✕</button></div>';
   if(histId===v.id)v.hist.slice().reverse().forEach(x=>{
     h+='<div class="ed"><b>'+fr(x.d)+' → '+esc(nm(x.who))+'</b><div class="mut">Km : '+esc(x.km||'—')+' '+esc(x.note)+'</div>'+(x.ph.length?'<div class="th">'+x.ph.map(img).join('')+'</div>':'')+'</div>';
   });
@@ -677,6 +682,7 @@ function vMat(){
   }
   if(msub==='v'){
     h+='<form class="card" id="vf" onsubmit="return false"><h2>Nouveau véhicule</h2><div class="row"><input name="vname" placeholder="Véhicule (ex. L200 n°5)"><input name="vplate" placeholder="Matricule"></div><div class="row"><select name="vkind"><option value="loc">Location</option><option value="own">Propre</option></select></div><button class="add" onclick="addVeh()">Ajouter</button></form>';
+    h+=vSV();
     h+='<div class="card"><h2><span>Véhicules ('+db.veh.length+')</span></h2>'+(db.veh.length?db.veh.map(vehCard).join(''):'<div class="mut">Aucun.</div>')+'</div>';
   }
   return h;
@@ -702,7 +708,7 @@ function monthStats(ym){
     const s={n:m.n,team:db.depts.find(d=>d.id===m.dept).name,role:m.role==='t'?'Topographe':'Manoeuvre',h:0,n2:0,g:0,r:0,p:0};
     for(let i=1;i<=nd;i++){
       const d=ym+'-'+pad(i),st=stored(m.id,d),e=eff(m,d);
-      if(e==='h')s.h++;if(e==='n')s.n2++;if(e==='g')s.g++;if(e==='r')s.r++;if(st.p)s.p++;
+      if(e==='h'||e==='i')s.h++;if(e==='n')s.n2++;if(e==='g')s.g++;if(e==='r')s.r++;if(st.p)s.p++;
     }
     return s;
   });
@@ -712,8 +718,11 @@ function vMonth(){
   let h='<div class="card"><h2><span>'+ym+'</span></h2><table><tr><th>Nom</th><th>Prés.</th><th>½</th><th>Abs.</th><th>Récup</th><th>Prime</th></tr>';
   st.forEach(s=>h+='<tr><td>'+esc(s.n)+'<div class="mut">'+esc(s.team)+'</div></td><td>'+s.h+'</td><td>'+s.n2+'</td><td>'+s.g+'</td><td>'+s.r+'</td><td><b>'+s.p+'</b></td></tr>');
   h+='</table></div>'+vehMonth(ym)+'<div class="card"><h2>Export et sauvegarde</h2>'+
-  '<div class="row"><button onclick="csv()">Export complet du mois (Excel)</button><button onclick="backup()">Sauvegarde</button></div>'+
-  '<div class="row"><input type="file" accept=".json" onchange="restore(this)"></div>'+
+  '<div class="row"><button class="add" onclick="xlsxShare()">Excel pour l\'administration (.xlsx)</button></div>'+
+  '<div class="mut">4 feuilles : Suivi, Prime, Études, Véhicules location.</div>'+
+  '<div class="row"><button onclick="xlsxExport()">Télécharger .xlsx</button><button onclick="csv()">Export complet (CSV)</button><button onclick="backup()">Sauvegarde</button></div>'+
+  '<div class="mut">Restaurer une sauvegarde complète (remplace tout) :</div><div class="row"><input type="file" accept=".json" onchange="restore(this)"></div>'+
+  '<div class="mut">Importer seulement les pointages et rapports d\'une ancienne sauvegarde (garde le reste) :</div><div class="row"><input type="file" accept=".json" onchange="importDays(this)"></div>'+
   '<div class="row"><button onclick="askNotif()">Activer les rappels</button></div>'+
   '<div class="mut">La sauvegarde contient aussi les photos. Faire une sauvegarde chaque semaine.</div></div>';
   return h;
@@ -741,7 +750,7 @@ function csv(){
   db.mem.forEach(m=>{
     t+=cr([dpn(m),rl(m),m.n].concat(days.map(i=>{
       const d=dsn(i),e=eff(m,d),st=stored(m.id,d);
-      const c=e==='h'?'P':e==='n'?'½':e==='g'?'A':e==='r'?'R':(isFri(d)?'V':'');
+      const c=(e==='h'||e==='i')?'P':e==='n'?'½':e==='g'?'A':e==='r'?'R':(isFri(d)?'V':'');
       return c+(st.p?'*':'');
     })));
   });
@@ -784,7 +793,32 @@ function csv(){
 async function backup(){const ph=await pAll();dl('topo6-sauvegarde-'+TODAY+'.json',JSON.stringify({db:db,ph:ph}),'application/json')}
 function restore(inp){
   const f=inp.files[0];if(!f)return;
-  const r=new FileReader();r.onload=()=>{try{const x=JSON.parse(r.result);if(!x.db||!x.db.mem)throw 0;db=x.db;fixup();Object.keys(x.ph||{}).forEach(k=>pPut(k,x.ph[k]));save();render()}catch(e){alert('Fichier invalide')}};r.readAsText(f);
+  const r=new FileReader();r.onload=()=>{try{
+    const x=JSON.parse(r.result);
+    if(x.db&&x.db.mem){db=x.db}else if(x.mem){db=migrate(x)}else throw 0;
+    fixup();Object.keys(x.ph||{}).forEach(k=>pPut(k,x.ph[k]));save();render();
+  }catch(e){alert('Fichier invalide')}};r.readAsText(f);
+}
+function importDays(inp){
+  const f=inp.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{
+    const x=JSON.parse(r.result),o=x.db||x;
+    if(!o.mem&&o.teams)o.mem=o.teams.reduce((a,t)=>a.concat(t.m.map(m=>({id:m.id,n:m.n}))),[]);
+    if(!o.mem||!o.days)throw 0;
+    const map={};
+    o.mem.forEach(m=>{const c=db.mem.find(z=>z.n.toLowerCase()===String(m.n).toLowerCase());if(c)map[m.id]=c.id});
+    let n=0;
+    Object.keys(o.days).forEach(d=>Object.keys(o.days[d]).forEach(mid=>{
+      const nid=map[mid];if(!nid)return;
+      db.days[d]=db.days[d]||{};
+      if(!db.days[d][nid]||!db.days[d][nid].s){db.days[d][nid]=o.days[d][mid];n++}
+    }));
+    Object.keys(o.rap||{}).forEach(d=>Object.keys(o.rap[d]).forEach(k=>{
+      const nid=k==='_o'?k:map[k];if(!nid)return;
+      db.rap[d]=db.rap[d]||{};if(!db.rap[d][nid])db.rap[d][nid]=o.rap[d][k];
+    }));
+    save();render();alert(n+' pointages importés');
+  }catch(e){alert('Fichier invalide')}};r.readAsText(f);
 }
 function askNotif(){
   if(!('Notification' in window))return alert('Non supporté');
@@ -798,6 +832,397 @@ setInterval(()=>{
   if(['10:00','10:30','11:00','11:30'].indexOf(hm)>=0&&incomplete(td)){new Notification('Topo 6',{body:'Remplir le pointage et les primes'});lastSlot=k}
   else if(['17:00','17:30','18:00'].indexOf(hm)>=0&&repEmpty(td)){new Notification('Topo 6',{body:'Remplir le rapport journalier'});lastSlot=k}
 },60000);
+
+/* ---------- Données de départ (décembre 2026) ---------- */
+const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const midOf=n=>{const m=db.mem.find(x=>norm(x.n)===norm(n));return m?m.id:''};
+function seedDay(d,n,s,p){
+  const id=midOf(n);if(!id)return;
+  db.days[d]=db.days[d]||{};
+  const c=db.days[d][id];if(c&&(c.s||c.p))return;
+  db.days[d][id]={s:s||'',p:!!p};
+}
+function seedDec(){
+  if(db.sd1)return;db.sd1=1;
+  const D=i=>'2026-12-'+pad(i),fri=i=>isFri(D(i));
+  const FULL={abdelkader:'MARSOUT Abdelkader',reda:'ADJROUD Redah',ahmed:'MEJAMIA Ahmed',mohamed:'ARFI Mohammed',adel:'DJABAR Adel',rahim:'MESSAN Abderahim',belkacem:'YAHOUM Belkacem'};
+  db.mem.forEach(m=>{const f=FULL[norm(m.n)];if(f&&!m.full)m.full=f;if(m.cyc&&!m.cyc.v)m.cyc.v='2026-12-28'});
+  const work=(n,a,b,p)=>{for(let i=a;i<=b;i++){if(fri(i))continue;seedDay(D(i),n,'h',typeof p==='function'?p(i):p)}};
+  /* intempéries 28/12 : tous sauf l'équipe d'Ismaïl */
+  ['Réda','Ahmed','Kader','Smati','Amine','Haroune'].forEach(n=>seedDay(D(28),n,'i',false));
+  seedDay(D(19),'Smati','i',false);
+  /* Amine absent 16, 17, 19 */
+  [16,17,19].forEach(i=>seedDay(D(i),'Amine','g',false));
+  /* vendredi 18 travaillé */
+  ['Ismaïl','Haroune','Belkacem'].forEach(n=>seedDay(D(18),n,'h',n==='Ismaïl'));
+  /* Suivi */
+  work('Abdelkader',3,26,true);
+  seedDay(D(27),'Abdelkader','r',true);
+  [28,29,30,31].forEach(i=>seedDay(D(i),'Abdelkader','',true));
+  work('Réda',1,4,true);work('Réda',5,25,false);work('Réda',26,27,true);
+  for(let i=1;i<=12;i++)if(!fri(i))seedDay(D(i),'Ahmed','r',false);
+  work('Ahmed',13,27,i=>[14,17,21,24,27].indexOf(i)>=0);
+  work('Ismaïl',6,28,true);
+  ['Mohamed','Adel','Rahim','Belkacem'].forEach(n=>work(n,1,28,false));
+  /* Études */
+  work('Kader',1,28,false);
+  ['Smati','Amine','Haroune'].forEach(n=>work(n,12,28,false));
+  /* véhicules SETO (tableau Suivi) */
+  if(!db.sv.length){
+    db.sv=[
+      {id:uid(),v:'DUSTER',who:'ZEGHAD WALID',from:'2026-11-01',to:''},
+      {id:uid(),v:'TOYOTA',who:'AOUADJ ABDELGHAFOUR',from:'2026-11-01',to:'2026-12-17'},
+      {id:uid(),v:'TITANO',who:'AOUADJ ABDELGHAFOUR',from:'2026-12-18',to:''},
+      {id:uid(),v:'TOYOTA',who:'ISMAÏL',from:'2026-12-18',to:''}
+    ];
+  }
+  /* véhicules en location */
+  const v1=db.veh.find(v=>v.name==='L200 n°1'),v2=db.veh.find(v=>v.name==='L200 n°2');
+  if(v1){if(!v1.plate)v1.plate='…407';if(!v1.note)v1.note='Au garage depuis le 24/11 — date de reprise à confirmer'}
+  if(v2){
+    if(!v2.note)v2.note='Non réparé à ce jour — matricule à compléter';
+    for(let i=20;i<=28;i++){db.vday[D(i)]=db.vday[D(i)]||{};if(!db.vday[D(i)][v2.id])db.vday[D(i)][v2.id]={s:'p'}}
+  }
+  const vset=(v,i,c)=>{if(!v)return;db.vday[D(i)]=db.vday[D(i)]||{};if(!db.vday[D(i)][v.id])db.vday[D(i)][v.id]={s:c}};
+  const v3=db.veh.find(v=>v.name==='L200 n°3'),v4=db.veh.find(v=>v.name==='L200 n°4');
+  for(let i=1;i<=28;i++){
+    vset(v1,i,'p');
+    if(fri(i))continue;
+    if(i<20)vset(v2,i,'u');
+    vset(v3,i,'u');vset(v4,i,'u');
+  }
+}
+function editInfo(mid){
+  const m=db.mem.find(x=>x.id===mid);if(!m)return;
+  const f=prompt('Nom complet pour le fichier Excel (ex. MARSOUT Abdelkader)',m.full||m.n);if(f===null)return;
+  const g=prompt('Fonction (ex. Coordonnateur travaux, Aide Topo)',fnOf(m));if(g===null)return;
+  m.full=f.trim();m.fn=g.trim();save();render();
+}
+function editNote(id){const v=db.veh.find(x=>x.id===id);const p=prompt('Observation pour '+v.name,v.note||'');if(p===null)return;v.note=p.trim();save();render()}
+function calState(m,n){
+  const s=stored(m.id,fd(n)).s;
+  if(s==='h'||s==='n'||s==='i')return 'w';if(s==='g')return 'a';if(s==='r')return 'r';
+  if(n>=T0&&m.cyc)return isRest(m,n)?'r':'w';
+  return '';
+}
+
+/* ---------- Véhicules SETO (tableau Suivi) ---------- */
+function mDays(ym){const y=+ym.slice(0,4),mo=+ym.slice(5,7);return {y:y,mo:mo,nd:new Date(y,mo,0).getDate(),first:dn(ym+'-01')}}
+function svRange(r,ym){const M=mDays(ym),e=M.first+M.nd-1;return [Math.max(M.first,r.from?dn(r.from):M.first),Math.min(e,r.to?dn(r.to):e),M]}
+function svDays(r,ym){const g=svRange(r,ym);return Math.max(0,g[1]-g[0]+1)}
+function svPeriod(r,ym){const g=svRange(r,ym);return (g[0]===g[2].first&&g[1]===g[2].first+g[2].nd-1)?'Tout le mois':'du '+sh(g[0])+' au '+sh(g[1])}
+function addSV(){
+  const f=document.getElementById('svf');
+  const v=f.sv.value.trim(),w=f.sw.value.trim();
+  if(!v||!w||!f.sf.value)return alert('Véhicule, nom et date de début');
+  db.sv.push({id:uid(),v:v,who:w,from:f.sf.value,to:f.st.value||''});save();render();
+}
+function delSV(id){if(confirm('Supprimer cette ligne ?')){db.sv=db.sv.filter(x=>x.id!==id);save();render()}}
+function vSV(){
+  const ym=date.slice(0,7);
+  let h='<form class="card" id="svf" onsubmit="return false"><h2><span>Véhicules SETO (tableau Suivi)</span></h2>';
+  if(!db.sv.length)h+='<div class="mut">Aucune ligne.</div>';
+  db.sv.forEach(r=>{
+    h+='<div class="row"><div style="flex:1 1 70%"><b>'+esc(r.v)+'</b> — '+esc(r.who)+'<div class="mut">'+(r.from?fr(r.from):'…')+' → '+(r.to?fr(r.to):'en cours')+' — '+svDays(r,ym)+' j en '+ym+'</div></div><button class="sm del" onclick="delSV(\''+r.id+'\')">✕</button></div>';
+  });
+  h+='<h3>Ajouter une ligne</h3><div class="row"><input name="sv" placeholder="Véhicule (ex. DUSTER)"><input name="sw" placeholder="Nom et prénom"></div>'+
+  '<div class="mut">Du (début) — Au (fin, vide = en cours)</div><div class="row"><input type="date" name="sf"><input type="date" name="st"></div>'+
+  '<button class="add" onclick="addSV()">Ajouter</button></form>';
+  return h;
+}
+
+/* ---------- Excel (.xlsx) ---------- */
+const MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const WDE=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const wde=n=>WDE[new Date(n*864e5).getUTCDay()];
+const cl=c=>{let s='';while(c>0){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26)}return s};
+const monthTitle=ym=>MOIS[+ym.slice(5,7)-1]+' '+ym.slice(0,4);
+const fullName=m=>m.full||m.n;
+const fnOf=m=>m.fn||(m.dept==='su'?(m.role==='t'?'Coordonnateur travaux':'Aide Topo'):(m.role==='t'?'Topographe':'Aide Topo'));
+const ORD_T=['reda','abdelkader','ahmed','ismail'],ORD_M=['mohamed','adel','rahim','belkacem'];
+const ordIx=(l,m)=>{const i=l.indexOf(norm(m.n));return i<0?99:i};
+function sortedMem(dp){
+  if(!dp)return [];
+  return group(dp,'t').slice().sort((a,b)=>ordIx(ORD_T,a)-ordIx(ORD_T,b)).concat(group(dp,'m').slice().sort((a,b)=>ordIx(ORD_M,a)-ordIx(ORD_M,b)));
+}
+function xcode(m,d){
+  const e=eff(m,d),f=isFri(d);
+  if(e==='h'||e==='i')return 'P';
+  if(e==='n')return '½';
+  if(f)return '';
+  if(e==='g')return 'A';
+  if(e==='r')return 'R';
+  return '';
+}
+const CRCT=(function(){const t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(u){let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=CRCT[(c^u[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0}
+function zipStore(files){
+  const te=new TextEncoder(),parts=[],cd=[];let off=0;
+  files.forEach(f=>{
+    const nb=te.encode(f.name),data=f.data,crc=crc32(data);
+    const lh=new Uint8Array(30+nb.length),v=new DataView(lh.buffer);
+    v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x0800,true);v.setUint16(8,0,true);v.setUint16(10,0,true);v.setUint16(12,0x21,true);
+    v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,nb.length,true);v.setUint16(28,0,true);
+    lh.set(nb,30);
+    const ch=new Uint8Array(46+nb.length),w=new DataView(ch.buffer);
+    w.setUint32(0,0x02014b50,true);w.setUint16(4,20,true);w.setUint16(6,20,true);w.setUint16(8,0x0800,true);w.setUint16(10,0,true);w.setUint16(12,0,true);w.setUint16(14,0x21,true);
+    w.setUint32(16,crc,true);w.setUint32(20,data.length,true);w.setUint32(24,data.length,true);w.setUint16(28,nb.length,true);
+    w.setUint16(30,0,true);w.setUint16(32,0,true);w.setUint16(34,0,true);w.setUint16(36,0,true);w.setUint32(38,0,true);w.setUint32(42,off,true);
+    ch.set(nb,46);
+    parts.push(lh,data);cd.push(ch);off+=lh.length+data.length;
+  });
+  let cds=0;cd.forEach(c=>cds+=c.length);
+  const end=new Uint8Array(22),e=new DataView(end.buffer);
+  e.setUint32(0,0x06054b50,true);e.setUint16(4,0,true);e.setUint16(6,0,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cds,true);e.setUint32(16,off,true);e.setUint16(20,0,true);
+  const all=parts.concat(cd,[end]);let tot=0;all.forEach(p=>tot+=p.length);
+  const out=new Uint8Array(tot);let o=0;all.forEach(p=>{out.set(p,o);o+=p.length});
+  return out;
+}
+function XL(){
+  const fonts=['<font><sz val="11"/><name val="Calibri"/></font>'];
+  const fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];
+  const borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'];
+  const xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+  const cache={},sst=[],sidx={},sheets=[];
+  const ix=(a,v)=>{let i=a.indexOf(v);if(i<0){a.push(v);i=a.length-1}return i};
+  const esx=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+  function st(o){
+    o=o||{};const k=JSON.stringify(o);if(cache[k]!=null)return cache[k];
+    const f='<font>'+(o.b?'<b/>':'')+(o.i?'<i/>':'')+'<sz val="'+(o.sz||11)+'"/>'+(o.col?'<color rgb="FF'+o.col+'"/>':'')+'<name val="Calibri"/></font>';
+    const fi=o.bg?'<fill><patternFill patternType="solid"><fgColor rgb="FF'+o.bg+'"/><bgColor indexed="64"/></patternFill></fill>':null;
+    const side=s=>o.bd?'<'+s+' style="thin"><color rgb="FF7F7F7F"/></'+s+'>':'<'+s+'/>';
+    const bd='<border>'+side('left')+side('right')+side('top')+side('bottom')+'<diagonal/></border>';
+    const al='<alignment horizontal="'+(o.h||'general')+'" vertical="'+(o.v||'center')+'"'+(o.wrap?' wrapText="1"':'')+(o.rot?' textRotation="'+o.rot+'"':'')+'/>';
+    xfs.push('<xf numFmtId="0" fontId="'+ix(fonts,f)+'" fillId="'+(fi?ix(fills,fi):0)+'" borderId="'+ix(borders,bd)+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'+al+'</xf>');
+    cache[k]=xfs.length-1;return cache[k];
+  }
+  function sheet(name){
+    const cells={},merges=[],cw={},rh={};let fz=null;
+    const S={
+      name:name,
+      set(r,c,v,s,f){cells[r+','+c]={r:r,c:c,v:v,s:s||0,f:f}},
+      merge(r1,c1,r2,c2,s){
+        merges.push(cl(c1)+r1+':'+cl(c2)+r2);
+        if(s!=null)for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++){const k=r+','+c;if(!cells[k])cells[k]={r:r,c:c,v:null,s:s};else cells[k].s=s}
+      },
+      width(c,w){cw[c]=w},height(r,h){rh[r]=h},freeze(r,c){fz=[r,c]},
+      xml(first){
+        const rows={};Object.keys(cells).forEach(k=>{const c=cells[k];(rows[c.r]=rows[c.r]||[]).push(c)});
+        let maxC=1,maxR=1;
+        const rs=Object.keys(rows).map(Number).sort((a,b)=>a-b).map(r=>{
+          const cs=rows[r].sort((a,b)=>a.c-b.c);
+          return '<row r="'+r+'"'+(rh[r]?' ht="'+rh[r]+'" customHeight="1"':'')+'>'+cs.map(c=>{
+            maxC=Math.max(maxC,c.c);maxR=Math.max(maxR,r);
+            const ref=cl(c.c)+r;
+            if(c.f!==undefined)return '<c r="'+ref+'" s="'+c.s+'"><f>'+esx(c.f)+'</f><v>'+c.v+'</v></c>';
+            if(typeof c.v==='number')return '<c r="'+ref+'" s="'+c.s+'"><v>'+c.v+'</v></c>';
+            if(c.v===null||c.v===undefined||c.v==='')return '<c r="'+ref+'" s="'+c.s+'"/>';
+            let i=sidx[c.v];if(i==null){i=sst.length;sst.push(c.v);sidx[c.v]=i}
+            return '<c r="'+ref+'" s="'+c.s+'" t="s"><v>'+i+'</v></c>';
+          }).join('')+'</row>';
+        });
+        const cols=Object.keys(cw).map(Number).sort((a,b)=>a-b).map(c=>'<col min="'+c+'" max="'+c+'" width="'+cw[c]+'" customWidth="1"/>').join('');
+        const pane=fz?'<pane xSplit="'+(fz[1]-1)+'" ySplit="'+(fz[0]-1)+'" topLeftCell="'+cl(fz[1])+fz[0]+'" activePane="bottomRight" state="frozen"/><selection pane="topRight"/><selection pane="bottomLeft"/><selection pane="bottomRight" activeCell="'+cl(fz[1])+fz[0]+'" sqref="'+cl(fz[1])+fz[0]+'"/>':'';
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:'+cl(maxC)+maxR+'"/><sheetViews><sheetView workbookViewId="0" showGridLines="0"'+(first?' tabSelected="1"':'')+'>'+pane+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+(cols?'<cols>'+cols+'</cols>':'')+'<sheetData>'+rs.join('')+'</sheetData>'+(merges.length?'<mergeCells count="'+merges.length+'">'+merges.map(m=>'<mergeCell ref="'+m+'"/>').join('')+'</mergeCells>':'')+'<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+      }
+    };
+    sheets.push(S);return S;
+  }
+  function build(){
+    const te=new TextEncoder(),H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    const shx=sheets.map((s,i)=>s.xml(i===0));
+    const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main',RN='http://schemas.openxmlformats.org/officeDocument/2006/relationships',PR='http://schemas.openxmlformats.org/package/2006/relationships';
+    const sstx=H+'<sst xmlns="'+NS+'" count="'+sst.length+'" uniqueCount="'+sst.length+'">'+sst.map(s=>'<si><t xml:space="preserve">'+esx(s)+'</t></si>').join('')+'</sst>';
+    const styles=H+'<styleSheet xmlns="'+NS+'"><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="'+borders.length+'">'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const n=sheets.length;
+    const ct=H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((s,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/></Types>';
+    const rels=H+'<Relationships xmlns="'+PR+'"><Relationship Id="rId1" Type="'+RN+'/officeDocument" Target="xl/workbook.xml"/></Relationships>';
+    const wb=H+'<workbook xmlns="'+NS+'" xmlns:r="'+RN+'"><bookViews><workbookView/></bookViews><sheets>'+sheets.map((s,i)=>'<sheet name="'+esx(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>';
+    const wr=H+'<Relationships xmlns="'+PR+'">'+sheets.map((s,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+RN+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'<Relationship Id="rId'+(n+1)+'" Type="'+RN+'/styles" Target="styles.xml"/><Relationship Id="rId'+(n+2)+'" Type="'+RN+'/sharedStrings" Target="sharedStrings.xml"/></Relationships>';
+    const files=[
+      {name:'[Content_Types].xml',data:te.encode(ct)},
+      {name:'_rels/.rels',data:te.encode(rels)},
+      {name:'xl/workbook.xml',data:te.encode(wb)},
+      {name:'xl/_rels/workbook.xml.rels',data:te.encode(wr)},
+      {name:'xl/styles.xml',data:te.encode(styles)},
+      {name:'xl/sharedStrings.xml',data:te.encode(sstx)}
+    ].concat(shx.map((s,i)=>({name:'xl/worksheets/sheet'+(i+1)+'.xml',data:te.encode(s)})));
+    return zipStore(files);
+  }
+  return {st:st,sheet:sheet,build:build};
+}
+function pointageSheet(x,name,sub,ym,people){
+  const M=mDays(ym),nd=M.nd,C0=7,CL=C0+nd-1;
+  const s=x.sheet(name);
+  const sT=x.st({b:1,sz:14,h:'center'}),sS=x.st({b:1,sz:12,h:'center'});
+  s.set(1,1,sub,sS);s.merge(1,1,1,CL,sS);
+  s.set(2,1,'Mois de '+monthTitle(ym)+' ( Projet: Souk-Ahras )',sT);s.merge(2,1,2,CL,sT);
+  s.height(1,22);s.height(2,24);s.height(4,76);
+  const lg=(c,t,bg,col)=>s.set(4,c,t,x.st({b:1,sz:12,bg:bg,col:col,h:'center',bd:1}));
+  lg(3,'A','FF0000','FFFFFF');lg(4,'P','A9D08E');lg(5,'C','F8CBAD');lg(6,'R','9BC2E6');
+  const hd=(c,t,bg)=>s.set(5,c,t,x.st({b:1,sz:10,bg:bg,h:'center',bd:1,wrap:1}));
+  hd(1,'NOM ET PRENOM','00B0F0');hd(2,'FONCTION','00B0F0');hd(3,'ABSENT','FF7C80');hd(4,'PRESENT','A9D08E');hd(5,'Congé','F8CBAD');hd(6,'Récupération','9BC2E6');
+  for(let i=0;i<nd;i++){
+    const n=M.first+i,f=wde(n)==='Fri';
+    s.set(4,C0+i,fr(fd(n)),x.st({sz:9,rot:90,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
+    s.set(5,C0+i,wde(n),x.st({b:1,sz:9,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
+  }
+  s.width(1,26);s.width(2,22);s.width(3,9);s.width(4,10);s.width(5,8);s.width(6,13);
+  for(let i=0;i<nd;i++)s.width(C0+i,4.3);
+  s.height(5,30);
+  let r=6;
+  people.forEach(p=>{
+    s.height(r,30);
+    s.set(r,1,p.name,x.st({b:1,sz:10,h:'center',wrap:1,bd:1}));
+    s.set(r,2,p.fn,x.st({sz:10,h:'center',wrap:1,bd:1}));
+    const rng=cl(C0)+r+':'+cl(CL)+r;
+    let a=0,pr=0,cg=0,re=0;
+    p.codes.forEach(c=>{if(c==='A')a++;else if(c==='P')pr++;else if(c==='½')pr+=0.5;else if(c==='C')cg++;else if(c==='R')re++});
+    const cs=x.st({b:1,sz:10,h:'center',bd:1});
+    s.set(r,3,a,cs,'COUNTIF('+rng+',"A")');
+    s.set(r,4,pr,cs,'COUNTIF('+rng+',"P")+0.5*COUNTIF('+rng+',"½")');
+    s.set(r,5,cg,cs,'COUNTIF('+rng+',"C")');
+    s.set(r,6,re,cs,'COUNTIF('+rng+',"R")');
+    p.codes.forEach((c,i)=>{
+      const n=M.first+i,f=wde(n)==='Fri';
+      const bg=c==='P'?'C6E0B4':c==='A'?'FF7C80':c==='R'?'9BC2E6':c==='½'?'E2EFDA':(f?'BFBFBF':undefined);
+      s.set(r,C0+i,c,x.st({sz:10,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
+    });
+    r++;
+  });
+  s.freeze(6,C0);
+  return {s:s,r:r+1,CL:CL};
+}
+function remBlock(x,s,r,lines,CL){
+  if(!lines.length)return r;
+  const hs=x.st({b:1,sz:10,col:'C00000'}),ls=x.st({sz:10,i:1,wrap:1,v:'top'});
+  s.set(r,1,'Remarque :',hs);r++;
+  lines.forEach(t=>{s.set(r,1,t,ls);s.merge(r,1,r,CL,ls);s.height(r,18);r++});
+  return r+1;
+}
+function svTable(x,s,r,ym){
+  const rows=(db.sv||[]).filter(q=>svDays(q,ym)>0);
+  if(!rows.length)return r;
+  const hs=x.st({b:1,sz:11,bg:'D9D9D9',h:'center',bd:1});
+  s.set(r,1,'POINTAGE VEHICULES PERSONNEL',hs);s.merge(r,1,r,12,hs);s.height(r,22);r++;
+  const th=x.st({b:1,sz:10,bg:'EDEDED',h:'center',bd:1,wrap:1});
+  s.set(r,1,'N° / VEHICULE',th);s.set(r,2,'NOM ET PRENOM',th);
+  s.set(r,3,'IMMATRICULATION',th);s.merge(r,3,r,4,th);
+  s.set(r,5,'Nbr/j',th);s.merge(r,5,r,6,th);
+  s.set(r,7,'PERIODE',th);s.merge(r,7,r,12,th);s.height(r,22);r++;
+  const td=x.st({sz:10,h:'center',bd:1,wrap:1}),tb=x.st({sz:10,b:1,h:'center',bd:1,wrap:1});
+  rows.forEach((q,i)=>{
+    s.height(r,26);
+    s.set(r,1,(i+1)+' - Location',td);s.set(r,2,q.who,tb);
+    s.set(r,3,q.v,tb);s.merge(r,3,r,4,tb);
+    s.set(r,5,svDays(q,ym)+'J',tb);s.merge(r,5,r,6,tb);
+    s.set(r,7,svPeriod(q,ym),td);s.merge(r,7,r,12,td);
+    r++;
+  });
+  return r+1;
+}
+function primeDays(m,ym){const M=mDays(ym);let c=0;for(let i=1;i<=M.nd;i++)if(stored(m.id,ym+'-'+pad(i)).p)c++;return c}
+function primeSheet(x,ym,list){
+  const s=x.sheet('Prime');
+  const sT=x.st({b:1,sz:14,h:'center'}),sS=x.st({b:1,sz:11,h:'center'});
+  s.set(1,1,'NOTE DE LA PRIME DE FONCTIONNEMENT',sT);s.merge(1,1,1,3,sT);
+  s.set(2,1,'Mois de '+monthTitle(ym)+' ( Projet: Souk-Ahras )',sS);s.merge(2,1,2,3,sS);
+  s.height(1,24);s.height(2,20);
+  const hd=x.st({b:1,sz:10,bg:'00B0F0',h:'center',bd:1});
+  s.set(4,1,'NOM ET PRENOM',hd);s.set(4,2,'FONCTION',hd);s.set(4,3,'JOURS',hd);s.height(4,24);
+  const a=x.st({b:1,sz:11,h:'center',wrap:1,bd:1}),b=x.st({sz:10,h:'center',wrap:1,bd:1}),c=x.st({b:1,sz:12,bg:'FF5050',h:'center',bd:1});
+  let r=5;
+  list.forEach(p=>{s.height(r,30);s.set(r,1,p.name,a);s.set(r,2,p.fn,b);s.set(r,3,p.days,c);r++});
+  s.width(1,30);s.width(2,26);s.width(3,10);
+  return s;
+}
+function vehSheet(x,ym){
+  const M=mDays(ym),nd=M.nd,C0=7,CL=C0+nd-1,OC=CL+1;
+  const s=x.sheet('Véhicules location');
+  const sT=x.st({b:1,sz:14,h:'center'}),sS=x.st({b:1,sz:12,h:'center'});
+  s.set(1,1,'Pointage des véhicules en location',sS);s.merge(1,1,1,OC,sS);
+  s.set(2,1,'Mois de '+monthTitle(ym)+' ( Projet: Souk-Ahras )',sT);s.merge(2,1,2,OC,sT);
+  s.height(1,22);s.height(2,24);s.height(4,76);
+  const lg=(c,t,bg,col)=>s.set(4,c,t,x.st({b:1,sz:12,bg:bg,col:col,h:'center',bd:1}));
+  lg(4,'P','A9D08E');lg(5,'A','FF0000','FFFFFF');lg(6,'R','9BC2E6');
+  const hd=(c,t,bg)=>s.set(5,c,t,x.st({b:1,sz:10,bg:bg,h:'center',bd:1,wrap:1}));
+  hd(1,'VEHICULE','00B0F0');hd(2,'IMMATRICULATION','00B0F0');hd(3,'CHAUFFEUR','00B0F0');hd(4,'EN SERVICE','A9D08E');hd(5,'PANNE','FF7C80');hd(6,'REPOS','9BC2E6');hd(OC,'OBSERVATION','00B0F0');
+  for(let i=0;i<nd;i++){
+    const n=M.first+i,f=wde(n)==='Fri';
+    s.set(4,C0+i,fr(fd(n)),x.st({sz:9,rot:90,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
+    s.set(5,C0+i,wde(n),x.st({b:1,sz:9,h:'center',bd:1,bg:f?'BFBFBF':undefined}));
+  }
+  s.width(1,22);s.width(2,16);s.width(3,18);s.width(4,10);s.width(5,9);s.width(6,9);s.width(OC,46);
+  for(let i=0;i<nd;i++)s.width(C0+i,4.3);
+  s.height(5,30);
+  let r=6;
+  db.veh.filter(v=>v.kind==='loc').forEach(v=>{
+    s.height(r,32);
+    const codes=[];let drv=v.drv||'';
+    for(let i=1;i<=nd;i++){const q=vd(v.id,ym+'-'+pad(i));codes.push(q.s==='u'?'P':q.s==='p'?'A':q.s==='n'?'R':'');if(q.s==='u'&&q.c)drv=q.c}
+    let p=0,a=0,re=0;codes.forEach(c=>{if(c==='P')p++;else if(c==='A')a++;else if(c==='R')re++});
+    const ranges=[];let st0=-1;
+    codes.concat(['']).forEach((c,i)=>{if(c==='A'&&st0<0)st0=i;if(c!=='A'&&st0>=0){ranges.push('Panne du '+sh(M.first+st0)+' au '+sh(M.first+i-1));st0=-1}});
+    const obs=[v.note||''].concat(ranges).filter(Boolean).join(' — ');
+    s.set(r,1,v.name,x.st({b:1,sz:10,h:'center',wrap:1,bd:1}));
+    s.set(r,2,v.plate||'',x.st({sz:10,h:'center',wrap:1,bd:1}));
+    s.set(r,3,drv?nm(drv):'',x.st({sz:10,h:'center',wrap:1,bd:1}));
+    const rng=cl(C0)+r+':'+cl(CL)+r,cs=x.st({b:1,sz:10,h:'center',bd:1});
+    s.set(r,4,p,cs,'COUNTIF('+rng+',"P")');s.set(r,5,a,cs,'COUNTIF('+rng+',"A")');s.set(r,6,re,cs,'COUNTIF('+rng+',"R")');
+    codes.forEach((c,i)=>{
+      const f=wde(M.first+i)==='Fri';
+      const bg=c==='P'?'C6E0B4':c==='A'?'FF7C80':c==='R'?'9BC2E6':(f?'BFBFBF':undefined);
+      s.set(r,C0+i,c,x.st({sz:10,h:'center',bd:1,bg:bg,b:(c==='A'||c==='R')?1:0}));
+    });
+    s.set(r,OC,obs,x.st({sz:10,wrap:1,bd:1}));
+    r++;
+  });
+  if(r===6){s.set(6,1,'Aucun véhicule en location',x.st({i:1,sz:10}))}
+  s.freeze(6,C0);
+  return s;
+}
+function buildXlsx(ym){
+  const x=XL(),M=mDays(ym);
+  const dsn=i=>ym+'-'+pad(i);
+  const dpS=db.depts.find(d=>d.id==='su'),dpE=db.depts.find(d=>d.id==='et');
+  const mk=m=>({name:fullName(m),fn:fnOf(m),codes:Array.from({length:M.nd},(_,i)=>xcode(m,dsn(i+1)))});
+  const fixed=(db.fixed||[]).map(f=>({name:f.n,fn:f.fn,codes:Array.from({length:M.nd},()=>'P')}));
+  const rem=list=>{
+    const out=[];
+    for(let i=1;i<=M.nd;i++){
+      const d=dsn(i),ns=list.filter(m=>eff(m,d)==='i').map(fullName);
+      if(ns.length)out.push('Le '+fr(d)+' : intempéries — '+ns.join(', ')+' pointé(s) présent(s) (pour l\'attachement).');
+    }
+    return out;
+  };
+  const smS=sortedMem(dpS),smE=sortedMem(dpE);
+  const a=pointageSheet(x,'Suivi','Feuille de pointage mensuel du personnel — SUIVI',ym,fixed.concat(smS.map(mk)));
+  let r=remBlock(x,a.s,a.r,rem(smS),a.CL);
+  svTable(x,a.s,r,ym);
+  const pl=fixed.map(f=>({name:f.name,fn:f.fn,days:M.nd}));
+  const seen={};
+  smS.filter(m=>m.role==='t').forEach(m=>{seen[m.id]=1;pl.push({name:fullName(m),fn:fnOf(m),days:primeDays(m,ym)})});
+  db.mem.forEach(m=>{if(seen[m.id])return;const d=primeDays(m,ym);if(d>0)pl.push({name:fullName(m),fn:fnOf(m),days:d})});
+  primeSheet(x,ym,pl);
+  const e=pointageSheet(x,'Études','Feuille de pointage mensuel du personnel — ÉTUDES',ym,smE.map(mk));
+  remBlock(x,e.s,e.r,rem(smE),e.CL);
+  vehSheet(x,ym);
+  return x.build();
+}
+const XLSX_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function xlsxExport(){
+  const ym=date.slice(0,7),b=buildXlsx(ym);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([b],{type:XLSX_MIME}));a.download='pointage-'+ym+'.xlsx';a.click();
+}
+async function xlsxShare(){
+  const ym=date.slice(0,7),b=buildXlsx(ym);
+  try{
+    const f=new File([b],'pointage-'+ym+'.xlsx',{type:XLSX_MIME});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'Pointage '+ym});return}
+  }catch(e){if(e&&e.name==='AbortError')return}
+  xlsxExport();
+}
+
 
 const TABS=[['day','Jour'],['rec','Récup'],['rap','Rapport'],['mat','Matériel'],['plus','Plus']];
 function render(){
@@ -823,6 +1248,7 @@ function createV4(){
   await idbReady();
   try{db=JSON.parse(lsGet(K)||'null')}catch(e){db=null}
   if(!db)createV4();else fixup();
+  seedDec();
   save();render();
 })();
 if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0){navigator.serviceWorker.register('sw.js').catch(function(){})}
